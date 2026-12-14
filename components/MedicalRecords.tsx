@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, supabasePublic } from "@/lib/supabase";
 import { niceDate, today } from "@/lib/format";
 
-/** Private: only the signed-in owner can see these (the database enforces it). */
+/** Public to view. Only the signed-in owner can add, edit or delete (the database enforces it). */
 export type MedicalRecord = {
   id: number;
   record_date: string;
@@ -54,7 +54,7 @@ const byNewest = (a: MedicalRecord, b: MedicalRecord) =>
 
 type Msg = { kind: "" | "ok" | "error"; text: string };
 
-export default function MedicalRecords() {
+export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [records, setRecords] = useState<MedicalRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -65,7 +65,7 @@ export default function MedicalRecords() {
   const [filter, setFilter] = useState<"" | Kind>("");
 
   useEffect(() => {
-    supabase
+    supabasePublic
       .from("medical_records")
       .select("id, record_date, kind, title, doctor, findings, recommendations, follow_up_date")
       .order("record_date", { ascending: false })
@@ -151,7 +151,7 @@ export default function MedicalRecords() {
     <section id="medical" className="section">
       <h2 className="section-title">Medical</h2>
       <p className="private-note">
-        🔒 Private: only you can see this section and these records, when you're signed in.
+        Public: anyone with the link can read these records. Only you can add, edit or delete them.
       </p>
 
       {upcoming && (
@@ -161,6 +161,7 @@ export default function MedicalRecords() {
         </p>
       )}
 
+      {canChange && (
       <form className="card form" onSubmit={onSubmit}>
         {editing && (
           <p className="wide edit-banner">
@@ -242,6 +243,7 @@ export default function MedicalRecords() {
           {msg.text}
         </p>
       </form>
+      )}
 
       <div className="medical-head">
         <h3>Your records</h3>
@@ -278,6 +280,7 @@ export default function MedicalRecords() {
               {r.follow_up_date && (
                 <p className="medical-follow">Follow-up: {niceDate(r.follow_up_date)}</p>
               )}
+              {canChange && (
               <footer>
                 <button type="button" className="edit-btn" aria-label={`Edit ${r.title}`} onClick={() => startEdit(r)}>
                   Edit
@@ -286,6 +289,7 @@ export default function MedicalRecords() {
                   Delete
                 </button>
               </footer>
+              )}
             </article>
           ))}
         </div>
@@ -294,10 +298,12 @@ export default function MedicalRecords() {
           {!loaded
             ? "Loading…"
             : loadError
-              ? "Couldn't load your records. Sign out and in again, then refresh."
+              ? "Couldn't load the records. Check your connection and refresh."
               : records.length
                 ? "No records of this type."
-                : "No medical records yet. Add your first report, study or consultation above."}
+                : canChange
+                  ? "No medical records yet. Add your first report, study or consultation above."
+                  : "No medical records yet."}
         </p>
       )}
     </section>

@@ -103,7 +103,7 @@ export default function Tracker() {
           <a href="#log">Log</a>
           <a href="#records">Records</a>
           <a href="#history">History</a>
-          {session && <a href="#medical">Medical</a>}
+          <a href="#medical">Medical</a>
         </nav>
       </header>
 
@@ -168,8 +168,8 @@ export default function Tracker() {
           onDelete={deleteWorkout}
         />
 
-        {/* Private: only shown when signed in, and the database only returns your own records. */}
-        {session && <MedicalRecords key={session.user.id} />}
+        {/* Public to view; the form and Edit/Delete only show when signed in. */}
+        <MedicalRecords canChange={Boolean(session)} />
       </main>
 
       <footer className="footer">IRONLOG · Gym Tracker · data in Supabase</footer>
