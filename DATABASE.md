@@ -76,5 +76,5 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `02_insert_example_rows.sql` – **INSERT** adds my 3 workouts.
 - `03_questions.sql` – **SELECT** reads the data back to answer my 2 questions.
 - `04_allow_site_access.sql` – **CREATE POLICY** lets the website view and add workouts.
-- `06_only_owner_can_delete.sql` – lets only my signed-in account delete workouts.
 - `05_only_owner_can_add.sql` – replaces the "anyone can add" rule, so only my signed-in account can add workouts.
+- `06_only_owner_can_delete.sql` – lets only my signed-in account delete workouts.
