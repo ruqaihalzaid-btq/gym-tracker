@@ -43,28 +43,88 @@ function renderAuth() {
   $("signed-in-email").textContent = session?.user?.email || "";
 }
 
+// The sign-in box has two modes: "signin" and "signup" (create account).
+let authMode = "signin";
+
+function setAuthMode(mode) {
+  authMode = mode;
+  const signup = mode === "signup";
+  $("signin-btn").textContent = signup ? "Create account" : "Sign in";
+  $("switch-text").textContent = signup ? "Already have an account?" : "No account yet?";
+  $("switch-mode").textContent = signup ? "Sign in" : "Create account";
+  $("signin-form").password.autocomplete = signup ? "new-password" : "current-password";
+  $("signin-form").password.minLength = signup ? 6 : 0;
+  $("signin-msg").className = "form-msg wide";
+  $("signin-msg").textContent = "";
+}
+
+$("switch-mode").addEventListener("click", () => setAuthMode(authMode === "signin" ? "signup" : "signin"));
+
 $("signin-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.target;
   const btn = $("signin-btn");
   const msg = $("signin-msg");
+  const creds = { email: form.email.value.trim(), password: form.password.value };
   btn.disabled = true;
   msg.className = "form-msg wide";
+
+  if (authMode === "signup") {
+    msg.textContent = "Creating account…";
+    try {
+      const back = encodeURIComponent(location.origin + location.pathname);
+      const data = await authRequest(`/signup?redirect_to=${back}`, creds);
+      if (data.access_token) {
+        saveSession(data); // email confirmation is off: signed in straight away
+      } else {
+        setAuthMode("signin");
+        form.password.value = "";
+        msg.className = "form-msg wide ok";
+        msg.textContent = "Account created. Check your email and click the confirmation link, then sign in here.";
+      }
+    } catch (err) {
+      msg.classList.add("error");
+      msg.textContent = /password/i.test(err.message)
+        ? "Password too weak: use at least 6 characters."
+        : "Couldn't create the account. " + err.message;
+    } finally {
+      btn.disabled = false;
+    }
+    return;
+  }
+
   msg.textContent = "Signing in…";
   try {
-    saveSession(await authRequest("/token?grant_type=password", {
-      email: form.email.value.trim(),
-      password: form.password.value,
-    }));
+    saveSession(await authRequest("/token?grant_type=password", creds));
     form.reset();
     msg.textContent = "";
   } catch (err) {
     msg.classList.add("error");
-    msg.textContent = "Wrong email or password.";
+    msg.textContent = /confirm/i.test(err.message)
+      ? "Please confirm your email first: click the link we sent you."
+      : "Wrong email or password.";
   } finally {
     btn.disabled = false;
   }
 });
+
+// After clicking the email confirmation link, Supabase may send you back here
+// with the sign-in details in the address (#access_token=…). Use them, then tidy the address.
+async function finishEmailLink() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.get("access_token")) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    const res = await fetch(`${AUTH}/user`, { headers: { ...HEADERS, Authorization: `Bearer ${p.get("access_token")}` } });
+    if (!res.ok) return;
+    saveSession({
+      access_token: p.get("access_token"),
+      refresh_token: p.get("refresh_token"),
+      expires_in: Number(p.get("expires_in") || 3600),
+      user: await res.json(),
+    });
+  } catch {}
+}
 
 $("signout-btn").addEventListener("click", async () => {
   const token = session?.access_token;
@@ -222,4 +282,5 @@ $("sort").addEventListener("change", renderHistory);
 
 $("workout-form").workout_date.value = today();
 renderAuth();
+finishEmailLink();
 loadWorkouts();
