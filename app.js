@@ -41,6 +41,7 @@ function renderAuth() {
   $("workout-form").hidden = !signedIn;
   $("signed-in").hidden = !signedIn;
   $("signed-in-email").textContent = session?.user?.email || "";
+  if (loaded) renderHistory(); // show or hide the delete buttons
 }
 
 // The sign-in box has two modes: "signin" and "signup" (create account).
@@ -133,6 +134,7 @@ $("signout-btn").addEventListener("click", async () => {
 });
 
 let workouts = [];
+let loaded = false; // true once workouts have come back from the database
 
 const kg = (n) => `${Number(n).toLocaleString("en", { maximumFractionDigits: 2 })} kg`;
 const esc = (s) =>
@@ -149,6 +151,7 @@ async function loadWorkouts() {
     const res = await fetch(`${API}?select=*&order=workout_date.desc,id.desc`, { headers: HEADERS });
     if (!res.ok) throw new Error(await res.text());
     workouts = await res.json();
+    loaded = true;
     render();
   } catch (err) {
     console.error(err);
@@ -208,6 +211,11 @@ function renderHistory() {
   let rows = workouts.filter((w) => !group || w.muscle_group === group);
   if (sort === "weight") rows = [...rows].sort((a, b) => b.weight_kg - a.weight_kg);
 
+  // Delete buttons only show when signed in. The database still decides who may delete.
+  const canDelete = Boolean(session);
+  $("delete-col").hidden = !canDelete;
+  const cols = canDelete ? 7 : 6;
+
   $("history-body").innerHTML = rows.length
     ? rows
         .map(
@@ -219,11 +227,48 @@ function renderHistory() {
         <td>${w.sets} × ${w.reps}</td>
         <td class="weight">${kg(w.weight_kg)}</td>
         <td class="notes">${esc(w.notes) || "—"}</td>
+        ${canDelete ? `<td class="actions"><button type="button" class="delete-btn" data-id="${w.id}"
+            aria-label="Delete ${esc(w.exercise)} on ${niceDate(w.workout_date)}">Delete</button></td>` : ""}
       </tr>`
         )
         .join("")
-    : `<tr><td colspan="6" class="empty">No workouts here yet.</td></tr>`;
+    : `<tr><td colspan="${cols}" class="empty">No workouts here yet.</td></tr>`;
 }
+
+async function deleteWorkout(btn) {
+  const id = Number(btn.dataset.id);
+  const w = workouts.find((x) => x.id === id);
+  if (!w) return;
+  const what = `${w.exercise}, ${w.sets} × ${w.reps} at ${kg(w.weight_kg)} (${niceDate(w.workout_date)})`;
+  if (!confirm(`Delete this workout?\n\n${what}\n\nThis can't be undone.`)) return;
+
+  btn.disabled = true;
+  btn.textContent = "Deleting…";
+  try {
+    const token = await accessToken();
+    if (!token) throw new Error("Your sign-in expired. Please sign in again.");
+    const res = await fetch(`${API}?id=eq.${id}`, {
+      method: "DELETE",
+      headers: { ...HEADERS, Authorization: `Bearer ${token}`, Prefer: "return=representation" },
+    });
+    if (!res.ok) throw new Error("Couldn't delete. Please try again.");
+    const deleted = await res.json();
+    // If the database refused (not an owner), nothing comes back.
+    if (!deleted.length) throw new Error("This account isn't allowed to delete workouts.");
+    workouts = workouts.filter((x) => x.id !== id);
+    render();
+  } catch (err) {
+    console.error(err);
+    alert(err.message);
+    btn.disabled = false;
+    btn.textContent = "Delete";
+  }
+}
+
+$("history-body").addEventListener("click", (e) => {
+  const btn = e.target.closest(".delete-btn");
+  if (btn) deleteWorkout(btn);
+});
 
 // ---- Exercise drop-down, grouped by muscle group ----
 const OTHER = "__other__";

@@ -26,7 +26,9 @@ Row Level Security is switched on. Two rules (policies) on `workouts`:
 - **Anyone can view workouts**: the website can read rows, no sign-in needed.
 - **Only owners can add workouts**: you must be signed in on the website, and your account must be on the `owners` list. Only my account is on it.
 
-There is no rule for changing or deleting, so the website can't edit or remove rows. That is only possible from Supabase or through Claude.
+- **Only owners can delete workouts**: when I'm signed in, each row in History has a Delete button. Nobody else can delete.
+
+There is no rule for changing rows, so the website can't edit them. That is only possible from Supabase or through Claude.
 
 The `owners` table holds the accounts that may add workouts. It has no rules, so the website can't read or change it.
 
@@ -74,4 +76,5 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `02_insert_example_rows.sql` – **INSERT** adds my 3 workouts.
 - `03_questions.sql` – **SELECT** reads the data back to answer my 2 questions.
 - `04_allow_site_access.sql` – **CREATE POLICY** lets the website view and add workouts.
+- `06_only_owner_can_delete.sql` – lets only my signed-in account delete workouts.
 - `05_only_owner_can_add.sql` – replaces the "anyone can add" rule, so only my signed-in account can add workouts.
