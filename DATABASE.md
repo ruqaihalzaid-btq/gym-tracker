@@ -1,0 +1,67 @@
+# Gym Tracker – Database
+
+My Gym Tracker remembers **workouts**: every exercise I do at the gym, with its sets, reps and weight.
+
+- **Where:** Supabase project `gym-tracker` (region eu-central-1, Frankfurt)
+- **Table:** `workouts`
+- **One row =** one exercise I did on one day (for example: bench press, 4 × 10 at 60 kg)
+
+## Columns
+
+| Column | Type | Must be filled? | Why it's there |
+|---|---|---|---|
+| `id` | number (fills itself in) | yes | Gives every row its own number, so no two rows get mixed up. |
+| `created_at` | date + time (fills itself in) | yes | When I added the row to the database. |
+| `workout_date` | date (today, if I leave it empty) | yes | The day I actually trained. I can filter by it ("today's workout"). |
+| `exercise` | text | yes | The name of the exercise, like *Squat*. I filter by this. |
+| `muscle_group` | text | no | Which part of the body: *Chest*, *Legs*, *Back*… I filter by this. |
+| `sets` | whole number | yes | How many sets I did. Must be more than 0. |
+| `reps` | whole number | yes | How many repetitions in each set. Must be more than 0. |
+| `weight_kg` | number (with decimals, like 62.5) | yes | The weight in kilograms. A number, not text, so I can sort it and find the heaviest. |
+| `notes` | text | no | Anything extra, like "felt easy" or "new personal best". |
+
+Row Level Security is switched on. That locks the table, so it can't be read from the public internet. Only I can see it, in Supabase and through Claude.
+
+## My 3 rows
+
+| id | workout_date | exercise | muscle_group | sets | reps | weight_kg |
+|---|---|---|---|---|---|---|
+| 1 | 2026-12-13 | Bench press | Chest | 4 | 10 | 60 |
+| 2 | 2026-12-14 | Squat | Legs | 3 | 8 | 80 |
+| 3 | 2026-12-15 | Deadlift | Back | 3 | 5 | 100 |
+
+## My 2 questions
+
+### 1. Show my workouts, heaviest first
+
+```sql
+select exercise, sets, reps, weight_kg, workout_date
+from public.workouts
+order by weight_kg desc;
+```
+
+**Claude's answer:**
+
+1. Deadlift – 3 × 5 at **100 kg** (15 Dec)
+2. Squat – 3 × 8 at **80 kg** (14 Dec)
+3. Bench press – 4 × 10 at **60 kg** (13 Dec)
+
+### 2. Which exercise has the most weight?
+
+```sql
+select exercise, max(weight_kg) as top_weight_kg
+from public.workouts
+group by exercise
+order by top_weight_kg desc
+limit 1;
+```
+
+**Claude's answer:** **Deadlift**, at **100 kg**.
+
+## The SQL, in simple words
+
+All the SQL is in the [`sql/`](sql/) folder:
+
+- `01_create_workouts_table.sql` – **CREATE TABLE** builds the empty table with its columns.
+- `02_insert_example_rows.sql` – **INSERT** adds my 3 workouts.
+- `03_questions.sql` – **SELECT** reads the data back to answer my 2 questions.
