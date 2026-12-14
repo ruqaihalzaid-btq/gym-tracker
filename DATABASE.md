@@ -2,6 +2,7 @@
 
 My Gym Tracker remembers **workouts**: every exercise I do at the gym, with its sets, reps and weight.
 
+- **Live website:** https://gym-tracker-gamma-steel.vercel.app
 - **Where:** Supabase project `gym-tracker` (region eu-central-1, Frankfurt)
 - **Table:** `workouts`
 - **One row =** one exercise I did on one day (for example: bench press, 4 × 10 at 60 kg)
