@@ -129,6 +129,7 @@ async function finishEmailLink() {
 
 $("signout-btn").addEventListener("click", async () => {
   const token = session?.access_token;
+  stopEdit();
   saveSession(null);
   if (token) fetch(`${AUTH}/logout`, { method: "POST", headers: { ...HEADERS, Authorization: `Bearer ${token}` } }).catch(() => {});
 });
@@ -227,8 +228,11 @@ function renderHistory() {
         <td>${w.sets} × ${w.reps}</td>
         <td class="weight">${kg(w.weight_kg)}</td>
         <td class="notes">${esc(w.notes) || "—"}</td>
-        ${canDelete ? `<td class="actions"><button type="button" class="delete-btn" data-id="${w.id}"
-            aria-label="Delete ${esc(w.exercise)} on ${niceDate(w.workout_date)}">Delete</button></td>` : ""}
+        ${canDelete ? `<td class="actions">
+            <button type="button" class="edit-btn" data-id="${w.id}"
+              aria-label="Edit ${esc(w.exercise)} on ${niceDate(w.workout_date)}">Edit</button>
+            <button type="button" class="delete-btn" data-id="${w.id}"
+              aria-label="Delete ${esc(w.exercise)} on ${niceDate(w.workout_date)}">Delete</button></td>` : ""}
       </tr>`
         )
         .join("")
@@ -256,6 +260,7 @@ async function deleteWorkout(btn) {
     // If the database refused (not an owner), nothing comes back.
     if (!deleted.length) throw new Error("This account isn't allowed to delete workouts.");
     workouts = workouts.filter((x) => x.id !== id);
+    if (editingId === id) stopEdit();
     render();
   } catch (err) {
     console.error(err);
@@ -266,8 +271,58 @@ async function deleteWorkout(btn) {
 }
 
 $("history-body").addEventListener("click", (e) => {
-  const btn = e.target.closest(".delete-btn");
-  if (btn) deleteWorkout(btn);
+  const del = e.target.closest(".delete-btn");
+  if (del) deleteWorkout(del);
+  const edit = e.target.closest(".edit-btn");
+  if (edit) startEdit(Number(edit.dataset.id));
+});
+
+// ---- Edit: load a workout into the "Log a workout" form, then save changes ----
+let editingId = null;
+
+function startEdit(id) {
+  const w = workouts.find((x) => x.id === id);
+  if (!w) return;
+  const form = $("workout-form");
+  editingId = id;
+  form.workout_date.value = w.workout_date;
+  if (GROUP_OF[w.exercise]) {
+    form.exercise.value = w.exercise;
+    form.exercise_other.value = "";
+  } else {
+    form.exercise.value = OTHER; // not in the list: show it in the "type it" box
+    form.exercise_other.value = w.exercise;
+  }
+  onExerciseChange();
+  form.muscle_group.value = w.muscle_group || ""; // keep what was saved
+  form.sets.value = w.sets;
+  form.reps.value = w.reps;
+  form.weight_kg.value = Number(w.weight_kg);
+  form.notes.value = w.notes || "";
+
+  $("edit-what").textContent = `${w.exercise} (${niceDate(w.workout_date)})`;
+  $("edit-banner").hidden = false;
+  $("cancel-edit-btn").hidden = false;
+  $("submit-btn").textContent = "Save changes";
+  $("form-msg").className = "form-msg wide";
+  $("form-msg").textContent = "";
+  $("log").scrollIntoView({ behavior: "smooth" });
+}
+
+function stopEdit() {
+  const form = $("workout-form");
+  editingId = null;
+  form.reset();
+  form.workout_date.value = today();
+  onExerciseChange();
+  $("edit-banner").hidden = true;
+  $("cancel-edit-btn").hidden = true;
+  $("submit-btn").textContent = "Save workout";
+}
+
+$("cancel-edit-btn").addEventListener("click", () => {
+  stopEdit();
+  $("form-msg").textContent = "";
 });
 
 // ---- Exercise drop-down, grouped by muscle group ----
@@ -344,28 +399,30 @@ $("workout-form").addEventListener("submit", async (e) => {
   try {
     const token = await accessToken();
     if (!token) throw new Error("signed-out");
-    const res = await fetch(API, {
-      method: "POST",
+    const editing = editingId !== null;
+    const res = await fetch(editing ? `${API}?id=eq.${editingId}` : API, {
+      method: editing ? "PATCH" : "POST",
       headers: { ...HEADERS, Authorization: `Bearer ${token}`, Prefer: "return=representation" },
       body: JSON.stringify(row),
     });
     if (res.status === 401 || res.status === 403) throw new Error("not-owner");
     if (!res.ok) throw new Error(await res.text());
     const [saved] = await res.json();
-    workouts.unshift(saved);
+    // An edit the database refused (not an owner) comes back empty.
+    if (!saved) throw new Error("not-owner");
+    if (editing) workouts = workouts.map((x) => (x.id === saved.id ? saved : x));
+    else workouts.unshift(saved);
     workouts.sort((a, b) => b.workout_date.localeCompare(a.workout_date) || b.id - a.id);
     render();
-    form.reset();
-    form.workout_date.value = today();
-    onExerciseChange();
+    stopEdit();
     msg.classList.add("ok");
-    msg.textContent = `Saved: ${saved.exercise}, ${saved.sets} × ${saved.reps} at ${kg(saved.weight_kg)}.`;
+    msg.textContent = `${editing ? "Updated" : "Saved"}: ${saved.exercise}, ${saved.sets} × ${saved.reps} at ${kg(saved.weight_kg)}.`;
   } catch (err) {
     console.error(err);
     msg.classList.add("error");
     msg.textContent =
       err.message === "signed-out" ? "Your sign-in expired. Please sign in again."
-      : err.message === "not-owner" ? "This account isn't allowed to add workouts."
+      : err.message === "not-owner" ? "This account isn't allowed to change workouts."
       : "Couldn't save. Check every field and try again.";
   } finally {
     btn.disabled = false;

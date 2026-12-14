@@ -56,6 +56,7 @@
         <button type="button" class="link-btn" id="signout-btn">Sign out</button>
       </p>
       <form id="workout-form" class="card form" hidden>
+        <p class="wide edit-banner" id="edit-banner" hidden>Editing: <strong id="edit-what"></strong></p>
         <label>Date
           <input type="date" name="workout_date" required />
         </label>
@@ -87,7 +88,10 @@
         <label class="wide">Notes
           <input type="text" name="notes" placeholder="Optional, e.g. felt easy" maxlength="200" />
         </label>
-        <button type="submit" class="btn wide" id="submit-btn">Save workout</button>
+        <div class="wide form-actions">
+          <button type="submit" class="btn" id="submit-btn">Save workout</button>
+          <button type="button" class="btn btn-ghost" id="cancel-edit-btn" hidden>Cancel</button>
+        </div>
         <p class="form-msg wide" id="form-msg" role="status"></p>
       </form>
     </section>

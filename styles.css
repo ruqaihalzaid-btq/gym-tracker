@@ -187,3 +187,19 @@ td.actions { text-align: right; width: 1%; white-space: nowrap; }
 .delete-btn:hover { background: rgba(255, 107, 107, 0.12); border-color: var(--err); }
 .delete-btn:disabled { opacity: 0.6; cursor: wait; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Edit */
+.form-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+.btn-ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+.btn-ghost:hover { background: var(--panel-2); }
+.edit-banner {
+  margin: 0; padding: 10px 14px; border-radius: 10px;
+  background: rgba(255, 176, 32, 0.12); color: var(--accent-2);
+}
+.edit-banner strong { color: var(--text); }
+.edit-btn {
+  font: inherit; font-size: 0.85rem; font-weight: 500; cursor: pointer; margin-right: 6px;
+  color: var(--text); background: transparent;
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px;
+}
+.edit-btn:hover { background: var(--panel-2); border-color: var(--muted); }
