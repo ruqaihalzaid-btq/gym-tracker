@@ -18,12 +18,12 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 16px/1.55 "Inter", system-ui, sans-serif;
+  font: 16px/1.55 var(--font-inter), system-ui, sans-serif;
 }
 a { color: inherit; text-decoration: none; }
 
 h1, h2, h3, .logo, .btn, .stat strong, .record-weight {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
+  font-family: var(--font-oswald), "Arial Narrow", sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.02em;
 }
@@ -136,7 +136,7 @@ input[type="date"] { color-scheme: dark; }
 .record.top { border-color: var(--accent); background: linear-gradient(160deg, rgba(255, 90, 31, 0.16), var(--panel) 60%); }
 .record.top::after {
   content: "TOP LIFT"; position: absolute; top: 16px; right: 16px;
-  font: 700 0.7rem "Oswald", sans-serif; letter-spacing: 0.12em;
+  font: 700 0.7rem var(--font-oswald), sans-serif; letter-spacing: 0.12em;
   color: var(--accent);
 }
 .record-group { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; }
