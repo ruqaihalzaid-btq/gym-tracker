@@ -20,3 +20,10 @@ create policy "Only owners can add workouts"
 
 -- My account is added to public.owners separately (from Supabase or by Claude),
 -- after I created it under Authentication → Users.
+
+-- 4. The rule in step 3 looks inside public.owners, so a signed-in account must be
+--    able to see its OWN row there (and only that row). Without this, even I was blocked.
+create policy "See your own owner row"
+  on public.owners for select
+  to authenticated
+  using (user_id = (select auth.uid()));
