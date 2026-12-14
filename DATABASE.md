@@ -20,7 +20,12 @@ My Gym Tracker remembers **workouts**: every exercise I do at the gym, with its 
 | `weight_kg` | number (with decimals, like 62.5) | yes | The weight in kilograms. A number, not text, so I can sort it and find the heaviest. |
 | `notes` | text | no | Anything extra, like "felt easy" or "new personal best". |
 
-Row Level Security is switched on. That locks the table, so it can't be read from the public internet. Only I can see it, in Supabase and through Claude.
+Row Level Security is switched on. Two rules (policies) let the website in:
+
+- **Anyone can view workouts**: the website can read rows.
+- **Anyone can add workouts**: the website's form can add rows.
+
+There is no rule for changing or deleting, so the website can't edit or remove rows. That is only possible from Supabase or through Claude.
 
 ## My 3 rows
 
@@ -65,3 +70,4 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `01_create_workouts_table.sql` – **CREATE TABLE** builds the empty table with its columns.
 - `02_insert_example_rows.sql` – **INSERT** adds my 3 workouts.
 - `03_questions.sql` – **SELECT** reads the data back to answer my 2 questions.
+- `04_allow_site_access.sql` – **CREATE POLICY** lets the website view and add workouts.
