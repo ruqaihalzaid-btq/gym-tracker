@@ -21,12 +21,14 @@ My Gym Tracker remembers **workouts**: every exercise I do at the gym, with its 
 | `weight_kg` | number (with decimals, like 62.5) | yes | The weight in kilograms. A number, not text, so I can sort it and find the heaviest. |
 | `notes` | text | no | Anything extra, like "felt easy" or "new personal best". |
 
-Row Level Security is switched on. Two rules (policies) let the website in:
+Row Level Security is switched on. Two rules (policies) on `workouts`:
 
-- **Anyone can view workouts**: the website can read rows.
-- **Anyone can add workouts**: the website's form can add rows.
+- **Anyone can view workouts**: the website can read rows, no sign-in needed.
+- **Only owners can add workouts**: you must be signed in on the website, and your account must be on the `owners` list. Only my account is on it.
 
 There is no rule for changing or deleting, so the website can't edit or remove rows. That is only possible from Supabase or through Claude.
+
+The `owners` table holds the accounts that may add workouts. It has no rules, so the website can't read or change it.
 
 ## My 3 rows
 
@@ -72,3 +74,4 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `02_insert_example_rows.sql` – **INSERT** adds my 3 workouts.
 - `03_questions.sql` – **SELECT** reads the data back to answer my 2 questions.
 - `04_allow_site_access.sql` – **CREATE POLICY** lets the website view and add workouts.
+- `05_only_owner_can_add.sql` – replaces the "anyone can add" rule, so only my signed-in account can add workouts.

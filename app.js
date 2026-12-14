@@ -1,10 +1,79 @@
 const { supabaseUrl, supabaseKey } = window.GYM_CONFIG;
 const API = `${supabaseUrl}/rest/v1/workouts`;
+const AUTH = `${supabaseUrl}/auth/v1`;
 const HEADERS = { apikey: supabaseKey, "Content-Type": "application/json" };
+const SESSION_KEY = "ironlog-session";
+const $ = (id) => document.getElementById(id);
+
+// ---- Sign in (Supabase Auth). Only a signed-in owner may add workouts. ----
+let session = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+
+function saveSession(s) {
+  session = s ? { ...s, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + s.expires_in } : null;
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(SESSION_KEY);
+  renderAuth();
+}
+
+async function authRequest(path, body) {
+  const res = await fetch(`${AUTH}${path}`, { method: "POST", headers: HEADERS, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error_description || data.msg || data.message || "Sign-in failed");
+  return data;
+}
+
+// Returns a valid access token, refreshing it if it is about to expire.
+async function accessToken() {
+  if (!session) return null;
+  if (session.expires_at - 60 > Date.now() / 1000) return session.access_token;
+  try {
+    saveSession(await authRequest("/token?grant_type=refresh_token", { refresh_token: session.refresh_token }));
+    return session.access_token;
+  } catch {
+    saveSession(null);
+    return null;
+  }
+}
+
+function renderAuth() {
+  const signedIn = Boolean(session);
+  $("signin-form").hidden = signedIn;
+  $("workout-form").hidden = !signedIn;
+  $("signed-in").hidden = !signedIn;
+  $("signed-in-email").textContent = session?.user?.email || "";
+}
+
+$("signin-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const btn = $("signin-btn");
+  const msg = $("signin-msg");
+  btn.disabled = true;
+  msg.className = "form-msg wide";
+  msg.textContent = "Signing in…";
+  try {
+    saveSession(await authRequest("/token?grant_type=password", {
+      email: form.email.value.trim(),
+      password: form.password.value,
+    }));
+    form.reset();
+    msg.textContent = "";
+  } catch (err) {
+    msg.classList.add("error");
+    msg.textContent = "Wrong email or password.";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$("signout-btn").addEventListener("click", async () => {
+  const token = session?.access_token;
+  saveSession(null);
+  if (token) fetch(`${AUTH}/logout`, { method: "POST", headers: { ...HEADERS, Authorization: `Bearer ${token}` } }).catch(() => {});
+});
 
 let workouts = [];
 
-const $ = (id) => document.getElementById(id);
 const kg = (n) => `${Number(n).toLocaleString("en", { maximumFractionDigits: 2 })} kg`;
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -119,11 +188,14 @@ $("workout-form").addEventListener("submit", async (e) => {
   msg.textContent = "Saving…";
 
   try {
+    const token = await accessToken();
+    if (!token) throw new Error("signed-out");
     const res = await fetch(API, {
       method: "POST",
-      headers: { ...HEADERS, Prefer: "return=representation" },
+      headers: { ...HEADERS, Authorization: `Bearer ${token}`, Prefer: "return=representation" },
       body: JSON.stringify(row),
     });
+    if (res.status === 401 || res.status === 403) throw new Error("not-owner");
     if (!res.ok) throw new Error(await res.text());
     const [saved] = await res.json();
     workouts.unshift(saved);
@@ -136,7 +208,10 @@ $("workout-form").addEventListener("submit", async (e) => {
   } catch (err) {
     console.error(err);
     msg.classList.add("error");
-    msg.textContent = "Couldn't save. Check every field and try again.";
+    msg.textContent =
+      err.message === "signed-out" ? "Your sign-in expired. Please sign in again."
+      : err.message === "not-owner" ? "This account isn't allowed to add workouts."
+      : "Couldn't save. Check every field and try again.";
   } finally {
     btn.disabled = false;
   }
@@ -146,4 +221,5 @@ $("filter-group").addEventListener("change", renderHistory);
 $("sort").addEventListener("change", renderHistory);
 
 $("workout-form").workout_date.value = today();
+renderAuth();
 loadWorkouts();

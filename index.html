@@ -36,7 +36,22 @@
 
     <section id="log" class="section">
       <h2 class="section-title">Log a workout</h2>
-      <form id="workout-form" class="card form">
+      <form id="signin-form" class="card form" hidden>
+        <p class="wide signin-note">Only the owner can add workouts. Sign in to log one.</p>
+        <label>Email
+          <input type="email" name="email" autocomplete="username" required />
+        </label>
+        <label>Password
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" class="btn wide" id="signin-btn">Sign in</button>
+        <p class="form-msg wide" id="signin-msg" role="status"></p>
+      </form>
+      <p class="signed-in" id="signed-in" hidden>
+        Signed in as <strong id="signed-in-email"></strong>
+        <button type="button" class="link-btn" id="signout-btn">Sign out</button>
+      </p>
+      <form id="workout-form" class="card form" hidden>
         <label>Date
           <input type="date" name="workout_date" required />
         </label>
