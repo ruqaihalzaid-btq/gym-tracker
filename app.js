@@ -191,8 +191,6 @@ function renderRecords() {
         )
         .join("")
     : `<p class="empty">No records yet. Log your first workout above.</p>`;
-
-  $("exercise-list").innerHTML = Object.values(best).map((w) => `<option value="${esc(w.exercise)}">`).join("");
 }
 
 function renderFilters() {
@@ -227,13 +225,64 @@ function renderHistory() {
     : `<tr><td colspan="6" class="empty">No workouts here yet.</td></tr>`;
 }
 
+// ---- Exercise drop-down, grouped by muscle group ----
+const OTHER = "__other__";
+const EXERCISES = {
+  Chest: ["Bench press", "Incline bench press", "Decline bench press", "Dumbbell bench press",
+    "Incline dumbbell press", "Chest fly (dumbbell)", "Cable crossover", "Pec deck", "Chest press machine",
+    "Push-up", "Dips (chest)"],
+  Back: ["Deadlift", "Pull-up", "Chin-up", "Lat pulldown", "Barbell row", "Dumbbell row", "Seated cable row",
+    "T-bar row", "Machine row", "Face pull", "Straight-arm pulldown", "Back extension", "Rack pull"],
+  Legs: ["Squat", "Front squat", "Leg press", "Hack squat", "Romanian deadlift", "Lunge", "Bulgarian split squat",
+    "Leg extension", "Lying leg curl", "Seated leg curl", "Hip thrust", "Glute bridge", "Goblet squat",
+    "Step-up", "Hip abduction", "Hip adduction", "Standing calf raise", "Seated calf raise"],
+  Shoulders: ["Overhead press", "Dumbbell shoulder press", "Arnold press", "Shoulder press machine",
+    "Lateral raise", "Cable lateral raise", "Front raise", "Rear delt fly", "Reverse pec deck", "Upright row",
+    "Shrug"],
+  Arms: ["Barbell curl", "Dumbbell curl", "Hammer curl", "Preacher curl", "Cable curl", "Concentration curl",
+    "Triceps pushdown", "Overhead triceps extension", "Skull crusher", "Close-grip bench press", "Dips (triceps)",
+    "Triceps kickback", "Wrist curl"],
+  Core: ["Plank", "Crunch", "Cable crunch", "Hanging leg raise", "Lying leg raise", "Russian twist", "Ab wheel",
+    "Sit-up", "Side plank", "Mountain climber", "Dead bug"],
+  "Full body": ["Clean and press", "Power clean", "Snatch", "Thruster", "Kettlebell swing", "Burpee",
+    "Farmer's walk", "Sled push", "Battle ropes", "Rowing machine", "Treadmill", "Stationary bike",
+    "Elliptical", "Stair climber", "Jump rope"],
+};
+const GROUP_OF = Object.fromEntries(
+  Object.entries(EXERCISES).flatMap(([group, list]) => list.map((ex) => [ex, group]))
+);
+
+function buildExerciseSelect() {
+  const select = $("exercise-select");
+  select.insertAdjacentHTML(
+    "beforeend",
+    Object.entries(EXERCISES)
+      .map(([group, list]) =>
+        `<optgroup label="${esc(group)}">${list.map((ex) => `<option>${esc(ex)}</option>`).join("")}</optgroup>`)
+      .join("") + `<option value="${OTHER}">Other (type it)…</option>`
+  );
+}
+
+function onExerciseChange() {
+  const form = $("workout-form");
+  const value = form.exercise.value;
+  const isOther = value === OTHER;
+  $("other-exercise-label").hidden = !isOther;
+  form.exercise_other.required = isOther;
+  if (isOther) form.exercise_other.focus();
+  if (GROUP_OF[value]) form.muscle_group.value = GROUP_OF[value]; // fill muscle group for you
+}
+
+$("exercise-select").addEventListener("change", onExerciseChange);
+
 $("workout-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const form = e.target;
   const data = Object.fromEntries(new FormData(form));
+  const exercise = data.exercise === OTHER ? data.exercise_other : data.exercise;
   const row = {
     workout_date: data.workout_date,
-    exercise: data.exercise.trim(),
+    exercise: exercise.trim(),
     muscle_group: data.muscle_group || null,
     sets: Number(data.sets),
     reps: Number(data.reps),
@@ -263,6 +312,7 @@ $("workout-form").addEventListener("submit", async (e) => {
     render();
     form.reset();
     form.workout_date.value = today();
+    onExerciseChange();
     msg.classList.add("ok");
     msg.textContent = `Saved: ${saved.exercise}, ${saved.sets} × ${saved.reps} at ${kg(saved.weight_kg)}.`;
   } catch (err) {
@@ -281,6 +331,7 @@ $("filter-group").addEventListener("change", renderHistory);
 $("sort").addEventListener("change", renderHistory);
 
 $("workout-form").workout_date.value = today();
+buildExerciseSelect();
 renderAuth();
 finishEmailLink();
 loadWorkouts();
