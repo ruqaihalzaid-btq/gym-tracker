@@ -8,6 +8,7 @@ import AuthBox from "./AuthBox";
 import WorkoutForm from "./WorkoutForm";
 import Records from "./Records";
 import History from "./History";
+import MedicalRecords from "./MedicalRecords";
 
 const byNewest = (a: Workout, b: Workout) => b.workout_date.localeCompare(a.workout_date) || b.id - a.id;
 // numeric columns can come back as strings: make them numbers
@@ -102,6 +103,7 @@ export default function Tracker() {
           <a href="#log">Log</a>
           <a href="#records">Records</a>
           <a href="#history">History</a>
+          {session && <a href="#medical">Medical</a>}
         </nav>
       </header>
 
@@ -165,6 +167,9 @@ export default function Tracker() {
           onEdit={startEdit}
           onDelete={deleteWorkout}
         />
+
+        {/* Private: only shown when signed in, and the database only returns your own records. */}
+        {session && <MedicalRecords key={session.user.id} />}
       </main>
 
       <footer className="footer">IRONLOG · Gym Tracker · data in Supabase</footer>
