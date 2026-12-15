@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { callAi } from "@/lib/ai";
 import { niceDate, today } from "@/lib/format";
 
 /** Private: only the signed-in owner can see and change these (the database enforces it). */
@@ -97,28 +98,19 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [reading, setReading] = useState<Msg & { busy: boolean }>({ kind: "", text: "", busy: false });
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // AI read-outs (a free AI model via our /api/medical-summary route)
+  // AI read-outs (a free AI model, via the Supabase Edge Function "medical-ai")
   type AiState = { loading: boolean; text?: string; error?: string; truncated?: boolean };
   const [summary, setSummary] = useState<AiState | null>(null);
   const [explained, setExplained] = useState<Record<number, AiState>>({});
   const [plans, setPlans] = useState<Record<number, AiState>>({});
 
-  async function askAi(recordId?: number, endpoint = "/api/medical-summary"): Promise<AiState> {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) return { loading: false, error: "Please sign in again." };
-    try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(recordId === undefined ? {} : { recordId }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) return { loading: false, error: body.error || "Couldn't get an answer. Please try again." };
-      return { loading: false, text: body.text, truncated: body.truncated };
-    } catch {
-      return { loading: false, error: "Couldn't reach the server. Check your connection." };
-    }
+  async function askAi(recordId?: number, action?: "plan"): Promise<AiState> {
+    const r = await callAi<{ text?: string; truncated?: boolean }>({
+      action: action ?? (recordId === undefined ? "summary" : "explain"),
+      recordId,
+    });
+    if (r.error || !r.text) return { loading: false, error: r.error || "Couldn't get an answer. Please try again." };
+    return { loading: false, text: r.text, truncated: r.truncated };
   }
 
   async function getSummary() {
@@ -134,7 +126,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
 
   async function makePlan(id: number) {
     setPlans((m) => ({ ...m, [id]: { loading: true } }));
-    const result = await askAi(id, "/api/training-plan");
+    const result = await askAi(id, "plan");
     setPlans((m) => ({ ...m, [id]: result }));
   }
 
@@ -229,13 +221,12 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
       busy: true,
     });
     try {
-      const res = await fetch("/api/medical-read", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ path, text: photoText }),
+      const body = await callAi<{ fields?: Omit<Fields, "file_path">; unmatched?: string[] }>({
+        action: "read",
+        path,
+        text: photoText,
       });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.fields) {
+      if (body.error || !body.fields) {
         setReading({
           kind: "error",
           text: `${body.error || "The AI couldn't read the file."} The file is attached, so you can fill in the form yourself.`,
@@ -243,7 +234,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
         });
         return;
       }
-      const got = body.fields as Omit<Fields, "file_path">;
+      const got = body.fields;
       setF((prev) => ({
         ...prev,
         kind: got.kind,

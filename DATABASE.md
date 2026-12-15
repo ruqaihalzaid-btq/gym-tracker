@@ -39,9 +39,9 @@ These are **private**. The website only shows the Medical section when I'm signe
 
 ### AI health summary
 
-When I'm signed in, the Medical section has a **Get my health summary** button, and each record has an **Explain** button. They send my records to a **free** AI model through OpenRouter and show a plain-language summary. The free models are listed in `lib/medicalPrompt.ts` (`FREE_MODELS`); if one is busy, OpenRouter tries the next. They cost nothing but can take 1 to 3 minutes, and sometimes they're all busy. This happens in a server route (`app/api/medical-summary/route.ts`) that only reads the records the database lets my signed-in account see.
+When I'm signed in, the Medical section has a **Get my health summary** button, and each record has an **Explain** button. They send my records to a **free** AI model through OpenRouter and show a plain-language summary. The free models are listed in `supabase/functions/medical-ai/medicalPrompt.ts` (`FREE_MODELS`); if one is busy, OpenRouter tries the next. They cost nothing but can take 1 to 3 minutes, and sometimes they're all busy. This happens in the Supabase Edge Function `medical-ai` (`supabase/functions/medical-ai/index.ts`), which only reads the records the database lets my signed-in account see.
 
-The OpenRouter key is a secret: it lives only in `.env.local` on my computer (never committed) and in Vercel's environment variables as `OPENROUTER_API_KEY`.
+**Where the AI runs, and where the key is:** all AI features run in one Supabase Edge Function, `medical-ai`. The site calls it with `supabase.functions.invoke("medical-ai", …)` (`lib/ai.ts`), which sends my sign-in. The function reads my records and the private bucket **with my own sign-in**, so the same privacy rules apply. The OpenRouter key is stored only as a Supabase Edge Function secret named `OPENROUTER_API_KEY` (Supabase → Edge Functions → Secrets). It is **not** in Vercel, not in the code and never sent to the browser. Vercel only serves the pages.
 
 ### Upload a medical file, AI fills in the form
 
@@ -49,12 +49,12 @@ In the Medical form there's an **Upload a file** button. I choose a PDF or a pho
 
 1. The file is saved in a **private storage bucket** called `medical-files`, in a folder named after my account. Only my signed-in account (on the owners list) can upload, open or delete files there. Visitors get nothing.
 2. The file's **text** is read first: for a PDF, the server copies the text out of it; for a photo, my browser reads the text in the picture (free text recognition, `tesseract.js`). A scanned PDF has no text, so for those I upload a photo of each page instead.
-3. A server route (`app/api/medical-read/route.ts`) sends that text to a free AI model through OpenRouter, using the same `OPENROUTER_API_KEY`, and it fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date. If the findings contain a number that isn't in the file's text, the form warns me, because free models can make things up.
+3. The Edge Function (action `read`) reads the file from the bucket and sends the text to a free AI model through OpenRouter, which fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date. If the findings contain a number that isn't in the file's text, the form warns me, because free models can make things up.
 4. **Nothing is saved until I check the form and click Save.** The record then keeps a link to its file (the new `file_path` column), with an **Open the original file** button. Deleting the record deletes its file too.
 
 ### Training plan from a medical record
 
-Each medical record has a **Training plan** button. A server route (`app/api/training-plan/route.ts`) reads that record, the full text of its PDF if one is attached, and my last 30 workouts, then asks a free AI model for a 4-week gym plan: what the report means for training, a weekly schedule, each week's exercises with sets, reps and weights in kg, what to avoid, warning signs to stop, and when to train harder again. The doctor's advice in the record always comes first. It's shown on the page, not saved.
+Each medical record has a **Training plan** button. The Edge Function (action `plan`) reads that record, the full text of its PDF if one is attached, and my last 30 workouts, then asks a free AI model for a 4-week gym plan: what the report means for training, a weekly schedule, each week's exercises with sets, reps and weights in kg, what to avoid, warning signs to stop, and when to train harder again. The doctor's advice in the record always comes first. It's shown on the page, not saved.
 
 The best free model in my tests (Dec 2026) was `meta/muse-ember-1.1:free`: it read a lab report's text correctly 3 times out of 3 and wrote the plan in about 10 seconds. It's first in `FREE_MODELS`, with two slower free models as backups. It's only ever given text, never pictures, because with a picture it made up a different report.
 
@@ -115,8 +115,8 @@ All the SQL is in the [`sql/`](sql/) folder:
 The **Training schedule** section (signed in only) turns a medical report PDF into a saved 4-week gym schedule.
 
 1. I click **Upload medical PDF**, or pick a PDF that's already in my private `medical-files` bucket under **Or use a PDF already in your bucket** → **Make schedule**.
-2. A server route (`app/api/training-schedule/route.ts`) downloads the PDF **from the bucket** with my sign-in, copies its text out, and adds my last 30 workouts (and the medical record, if that PDF belongs to one).
-3. A free AI model (`meta/muse-ember-1.1:free` first) answers with the schedule as JSON: a summary, 4 weeks of training days with exercises, sets, reps and kg, what to avoid, warning signs, and when to train harder again. The answer is checked and tidied (`parseSchedule` in `lib/medicalPrompt.ts`), and the AI is asked once more if it's unusable.
+2. The Edge Function (action `schedule`) downloads the PDF **from the bucket** with my sign-in, copies its text out, and adds my last 30 workouts (and the medical record, if that PDF belongs to one).
+3. A free AI model (`meta/muse-ember-1.1:free` first) answers with the schedule as JSON: a summary, 4 weeks of training days with exercises, sets, reps and kg, what to avoid, warning signs, and when to train harder again. The answer is checked and tidied (`parseSchedule` in `supabase/functions/medical-ai/medicalPrompt.ts`), and the AI is asked once more if it's unusable.
 4. It's saved in a new private table, **`training_plans`**, and shown as a timetable with a tab per week. I can open the report, print or delete a schedule. Deleting keeps the PDF if a medical record or another schedule still uses it.
 
 `training_plans` columns: `id`, `created_at`, `user_id`, `title`, `source` (which report), `medical_record_id`, `file_path` (the PDF in the bucket), `schedule` (jsonb). Same privacy rule as `medical_records`: only my own rows, only when my account is on the owners list; visitors get no access at all. Tested: the owner sees their schedule, another signed-in user sees 0, and a visitor gets "permission denied".

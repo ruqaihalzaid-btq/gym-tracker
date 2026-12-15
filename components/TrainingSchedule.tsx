@@ -4,6 +4,7 @@
 // which is saved in the private training_plans table and shown as a timetable.
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { callAi } from "@/lib/ai";
 import { niceDate } from "@/lib/format";
 import type { Schedule } from "@/lib/medicalPrompt";
 
@@ -68,7 +69,7 @@ export default function TrainingSchedule() {
     setPicked((p) => p || pdfs[0]?.path || "");
   }
 
-  /** Ask the server to read a PDF from the bucket and save a schedule from it. */
+  /** Ask the Supabase Edge Function to read a PDF from the bucket and save a schedule from it. */
   async function makeSchedule(path: string, name: string, uploadedNow: boolean) {
     const { data: s } = await supabase.auth.getSession();
     const session = s.session;
@@ -82,14 +83,9 @@ export default function TrainingSchedule() {
       setStatus({ busy: false, error: true, text });
     };
     try {
-      const res = await fetch("/api/training-schedule", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ path, name }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.plan) return failed(data.error ?? "Something went wrong. Please try again.");
-      const plan = data.plan as Plan;
+      const data = await callAi<{ plan?: Plan }>({ action: "schedule", path, name });
+      if (data.error || !data.plan) return failed(data.error ?? "Something went wrong. Please try again.");
+      const plan = data.plan;
       setPlans((list) => [plan, ...list]);
       setOpenId(plan.id);
       setWeek(0);
