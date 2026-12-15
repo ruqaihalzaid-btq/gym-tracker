@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { niceDate, today } from "@/lib/format";
 
@@ -14,7 +14,21 @@ export type MedicalRecord = {
   findings: string | null;
   recommendations: string | null;
   follow_up_date: string | null;
+  file_path: string | null;
 };
+
+const BUCKET = "medical-files";
+const FILE_TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const MAX_FILE_MB = 10;
+const COLUMNS = "id, record_date, kind, title, doctor, findings, recommendations, follow_up_date, file_path";
+
+/** "My Report (1).pdf" -> "my-report-1.pdf", so the file name is safe in a storage path. */
+const safeName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(-80) || "report";
 
 const KINDS = ["Report", "Study", "Consultation"] as const;
 type Kind = (typeof KINDS)[number];
@@ -27,6 +41,7 @@ type Fields = {
   findings: string;
   recommendations: string;
   follow_up_date: string;
+  file_path: string;
 };
 
 const empty = (): Fields => ({
@@ -37,6 +52,7 @@ const empty = (): Fields => ({
   findings: "",
   recommendations: "",
   follow_up_date: "",
+  file_path: "",
 });
 
 const fromRecord = (r: MedicalRecord): Fields => ({
@@ -47,6 +63,7 @@ const fromRecord = (r: MedicalRecord): Fields => ({
   findings: r.findings ?? "",
   recommendations: r.recommendations ?? "",
   follow_up_date: r.follow_up_date ?? "",
+  file_path: r.file_path ?? "",
 });
 
 const byNewest = (a: MedicalRecord, b: MedicalRecord) =>
@@ -63,6 +80,8 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Msg>({ kind: "", text: "" });
   const [filter, setFilter] = useState<"" | Kind>("");
+  const [reading, setReading] = useState<Msg & { busy: boolean }>({ kind: "", text: "", busy: false });
+  const fileInput = useRef<HTMLInputElement>(null);
 
   // AI read-outs (Claude Haiku 5.5 via our /api/medical-summary route)
   type AiState = { loading: boolean; text?: string; error?: string; truncated?: boolean };
@@ -101,7 +120,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   useEffect(() => {
     supabase
       .from("medical_records")
-      .select("id, record_date, kind, title, doctor, findings, recommendations, follow_up_date")
+      .select(COLUMNS)
       .order("record_date", { ascending: false })
       .order("id", { ascending: false })
       .then(({ data, error }) => {
@@ -128,7 +147,94 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const stopEdit = () => {
     setEditing(null);
     setF(empty());
+    setReading({ kind: "", text: "", busy: false });
   };
+
+  /** Upload a report to the private bucket, then let the AI fill in the form from it. */
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!FILE_TYPES.includes(file.type)) {
+      setReading({ kind: "error", text: "Please choose a PDF, JPG, PNG or WEBP file.", busy: false });
+      return;
+    }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      setReading({ kind: "error", text: `That file is over ${MAX_FILE_MB} MB. Try a smaller file.`, busy: false });
+      return;
+    }
+
+    const { data: sessionData } = await supabase.auth.getSession();
+    const session = sessionData.session;
+    if (!session) {
+      setReading({ kind: "error", text: "Please sign in again.", busy: false });
+      return;
+    }
+
+    setReading({ kind: "", text: "Uploading your file…", busy: true });
+    const path = `${session.user.id}/${Date.now()}-${safeName(file.name)}`;
+    const { error: upError } = await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+    if (upError) {
+      console.error(upError);
+      setReading({ kind: "error", text: "Couldn't upload the file. Please try again.", busy: false });
+      return;
+    }
+    setF((prev) => ({ ...prev, file_path: path }));
+
+    setReading({ kind: "", text: "Claude is reading your file… this can take up to a minute.", busy: true });
+    try {
+      const res = await fetch("/api/medical-read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ path }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.fields) {
+        setReading({
+          kind: "error",
+          text: `${body.error || "The AI couldn't read the file."} The file is attached, so you can fill in the form yourself.`,
+          busy: false,
+        });
+        return;
+      }
+      const got = body.fields as Omit<Fields, "file_path">;
+      setF((prev) => ({
+        ...prev,
+        kind: got.kind,
+        title: got.title || prev.title,
+        record_date: got.record_date || prev.record_date,
+        doctor: got.doctor || prev.doctor,
+        findings: got.findings || prev.findings,
+        recommendations: got.recommendations || prev.recommendations,
+        follow_up_date: got.follow_up_date || prev.follow_up_date,
+      }));
+      setReading({
+        kind: "ok",
+        text: "Done: Claude filled in the form below. Check every field against your file, fix anything wrong, then click Save.",
+        busy: false,
+      });
+    } catch {
+      setReading({ kind: "error", text: "Couldn't reach the server. Check your connection.", busy: false });
+    }
+  }
+
+  /** Take an attached file off a record that hasn't been saved with it yet. */
+  async function removeFile() {
+    const path = f.file_path;
+    setF((prev) => ({ ...prev, file_path: "" }));
+    setReading({ kind: "", text: "", busy: false });
+    if (path && path !== editing?.file_path) await supabase.storage.from(BUCKET).remove([path]);
+  }
+
+  async function openFile(path: string) {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 60);
+    if (error || !data) {
+      console.error(error);
+      alert("Couldn't open the file. Please try again.");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener");
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -140,13 +246,14 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
       findings: f.findings.trim() || null,
       recommendations: f.recommendations.trim() || null,
       follow_up_date: f.follow_up_date || null,
+      file_path: f.file_path || null,
     };
     const wasEditing = editing;
     setBusy(true);
     setMsg({ kind: "", text: "Saving…" });
     const { data, error } = await (wasEditing
-      ? supabase.from("medical_records").update(row).eq("id", wasEditing.id).select()
-      : supabase.from("medical_records").insert(row).select());
+      ? supabase.from("medical_records").update(row).eq("id", wasEditing.id).select(COLUMNS)
+      : supabase.from("medical_records").insert(row).select(COLUMNS));
     setBusy(false);
     if (error || !data?.length) {
       console.error(error);
@@ -157,6 +264,10 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
       return;
     }
     const saved = data[0] as MedicalRecord;
+    // Replaced a record's file with a new one: the old file isn't needed any more.
+    if (wasEditing?.file_path && wasEditing.file_path !== saved.file_path) {
+      await supabase.storage.from(BUCKET).remove([wasEditing.file_path]);
+    }
     setRecords((list) =>
       (wasEditing ? list.map((r) => (r.id === saved.id ? saved : r)) : [saved, ...list]).sort(byNewest)
     );
@@ -172,6 +283,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
       alert("Couldn't delete. Please try again.");
       return;
     }
+    if (r.file_path) await supabase.storage.from(BUCKET).remove([r.file_path]);
     setRecords((list) => list.filter((x) => x.id !== r.id));
     if (editing?.id === r.id) stopEdit();
   }
@@ -202,6 +314,43 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
             Editing: <strong>{editing.title}</strong>
           </p>
         )}
+        <div className="wide upload-box">
+          <div>
+            <strong>Have the report as a file?</strong>
+            <p>Upload a PDF or photo and Claude will fill in this form for you. You check it, then save.</p>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            onChange={onFile}
+            hidden
+          />
+          <button
+            type="button"
+            className="btn btn-ghost"
+            disabled={reading.busy}
+            onClick={() => fileInput.current?.click()}
+          >
+            {reading.busy ? "Working…" : f.file_path ? "Upload a different file" : "Upload a file"}
+          </button>
+          {f.file_path && !reading.busy && (
+            <p className="upload-attached">
+              📎 Attached: {f.file_path.split("/").pop()?.replace(/^\d+-/, "")}{" "}
+              <button type="button" className="link-btn" onClick={() => openFile(f.file_path)}>
+                Open
+              </button>{" "}
+              <button type="button" className="link-btn" onClick={removeFile}>
+                Remove
+              </button>
+            </p>
+          )}
+          {reading.text && (
+            <p className={`form-msg ${reading.kind} ${reading.busy ? "ai-loading" : ""}`} role="status">
+              {reading.text}
+            </p>
+          )}
+        </div>
         <label>
           Type
           <select name="kind" value={f.kind} onChange={set("kind")} required>
@@ -257,7 +406,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
           />
         </label>
         <div className="wide form-actions">
-          <button type="submit" className="btn" disabled={busy}>
+          <button type="submit" className="btn" disabled={busy || reading.busy}>
             {editing ? "Save changes" : "Save record"}
           </button>
           {editing && (
@@ -328,6 +477,11 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
               )}
               {r.follow_up_date && (
                 <p className="medical-follow">Follow-up: {niceDate(r.follow_up_date)}</p>
+              )}
+              {r.file_path && canChange && (
+                <button type="button" className="link-btn file-link" onClick={() => openFile(r.file_path!)}>
+                  📎 Open the original file
+                </button>
               )}
               {canChange && explained[r.id] && (
                 <AiAnswer

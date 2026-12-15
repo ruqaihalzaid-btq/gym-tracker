@@ -265,3 +265,15 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-c
 }
 .ai-btn:hover { background: #ff7140; }
 .ai-btn:disabled { opacity: 0.6; cursor: wait; }
+
+/* Upload a medical file and let the AI fill in the form */
+.upload-box {
+  display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center;
+  padding: 16px 18px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel-2);
+}
+.upload-box strong { display: block; }
+.upload-box p { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+.upload-box .upload-attached, .upload-box .form-msg { grid-column: 1 / -1; margin: 0; }
+.upload-attached { color: var(--text) !important; }
+.file-link { padding-left: 0; margin-top: 6px; }
+@media (max-width: 560px) { .upload-box { grid-template-columns: 1fr; } }

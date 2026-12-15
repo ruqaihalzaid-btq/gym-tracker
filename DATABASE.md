@@ -43,6 +43,15 @@ When I'm signed in, the Medical section has a **Get my health summary** button, 
 
 The OpenRouter key is a secret: it lives only in `.env.local` on my computer (never committed) and in Vercel's environment variables as `OPENROUTER_API_KEY`.
 
+### Upload a medical file, AI fills in the form
+
+In the Medical form there's an **Upload a file** button. I choose a PDF or a photo of a report (up to 10 MB) and:
+
+1. The file is saved in a **private storage bucket** called `medical-files`, in a folder named after my account. Only my signed-in account (on the owners list) can upload, open or delete files there. Visitors get nothing.
+2. A server route (`app/api/medical-read/route.ts`) opens the file with my sign-in and sends it to Claude Haiku 5.5 through OpenRouter, using the same `OPENROUTER_API_KEY`.
+3. Claude fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date.
+4. **Nothing is saved until I check the form and click Save.** The record then keeps a link to its file (the new `file_path` column), with an **Open the original file** button. Deleting the record deletes its file too.
+
 ## My 3 rows
 
 | id | workout_date | exercise | muscle_group | sets | reps | weight_kg |
@@ -93,3 +102,4 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `08_medical_records.sql` – creates the `medical_records` table that only I can change.
 - `09_medical_records_public.sql` – lets anyone view my medical records (undone by 10).
 - `10_medical_records_private_again.sql` – makes my medical records private again.
+- `11_medical_files_bucket.sql` – adds the private `medical-files` bucket and its owner-only rules, and a `file_path` column on `medical_records`.
