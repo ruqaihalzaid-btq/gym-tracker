@@ -31,11 +31,11 @@ Row Level Security is switched on. Two rules (policies) on `workouts`:
 
 The `owners` table holds the accounts that may add workouts. It has no rules, so the website can't read or change it.
 
-## Medical records (public to view)
+## Medical records (private)
 
 Table `medical_records` keeps my medical **reports**, **studies** and doctor **consultations**: date, type, title, doctor/clinic/lab, findings, recommendations and a follow-up date.
 
-I chose to make them **public to view**, like my workouts: anyone with the website link can read them. Only my signed-in account (on the `owners` list) can add, edit or delete them. To make them private again, see the note at the top of `sql/09_medical_records_public.sql`.
+These are **private**. The website only shows the Medical section when I'm signed in. The database has one rule: only a signed-in account on the `owners` list can view, add, edit or delete, and only its own records. Visitors can't even read the table. (For a short time they were public: see `09_…` and `10_…`.)
 
 ## My 3 rows
 
@@ -85,4 +85,5 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `06_only_owner_can_delete.sql` – lets only my signed-in account delete workouts.
 - `07_only_owner_can_edit.sql` – lets only my signed-in account edit workouts.
 - `08_medical_records.sql` – creates the `medical_records` table that only I can change.
-- `09_medical_records_public.sql` – lets anyone view my medical records.
+- `09_medical_records_public.sql` – lets anyone view my medical records (undone by 10).
+- `10_medical_records_private_again.sql` – makes my medical records private again.

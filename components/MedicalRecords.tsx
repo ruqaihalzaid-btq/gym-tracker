@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { supabase, supabasePublic } from "@/lib/supabase";
+import { supabase } from "@/lib/supabase";
 import { niceDate, today } from "@/lib/format";
 
-/** Public to view. Only the signed-in owner can add, edit or delete (the database enforces it). */
+/** Private: only the signed-in owner can see and change these (the database enforces it). */
 export type MedicalRecord = {
   id: number;
   record_date: string;
@@ -65,7 +65,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [filter, setFilter] = useState<"" | Kind>("");
 
   useEffect(() => {
-    supabasePublic
+    supabase
       .from("medical_records")
       .select("id, record_date, kind, title, doctor, findings, recommendations, follow_up_date")
       .order("record_date", { ascending: false })
@@ -151,7 +151,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
     <section id="medical" className="section">
       <h2 className="section-title">Medical</h2>
       <p className="private-note">
-        Public: anyone with the link can read these records. Only you can add, edit or delete them.
+        🔒 Private: only you can see this section and these records, when you're signed in.
       </p>
 
       {upcoming && (
@@ -298,7 +298,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
           {!loaded
             ? "Loading…"
             : loadError
-              ? "Couldn't load the records. Check your connection and refresh."
+              ? "Couldn't load your records. Sign out and in again, then refresh."
               : records.length
                 ? "No records of this type."
                 : canChange
