@@ -241,3 +241,27 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-c
 .kind-study { background: rgba(255, 176, 32, 0.14); color: var(--accent-2); }
 .kind-consultation { background: rgba(61, 220, 132, 0.12); color: var(--ok); }
 @media (max-width: 720px) { .form .span-2 { grid-column: 1 / -1; } }
+
+/* AI health summary */
+.ai-panel { padding: 20px 22px; margin-top: 32px; }
+.ai-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ai-head h3 { margin: 0; font-size: 1.4rem; }
+.ai-head p { margin: 4px 0 0; color: var(--muted); }
+.ai-answer {
+  margin-top: 16px; padding: 16px 18px; border-radius: 10px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.ai-text { white-space: pre-wrap; line-height: 1.6; }
+.ai-loading { color: var(--muted); }
+.ai-error { border-color: rgba(255, 107, 107, 0.4); color: var(--err); }
+.ai-error p { margin: 0 0 8px; }
+.ai-note { margin: 12px 0 6px; color: var(--muted); font-size: 0.85rem; }
+.ai-answer .link-btn { padding-left: 0; }
+.medical-card .ai-answer { margin-top: 8px; font-size: 0.95rem; }
+.ai-btn {
+  font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; margin-right: 6px;
+  color: #fff; background: var(--accent); border: 1px solid var(--accent);
+  border-radius: 8px; padding: 6px 12px;
+}
+.ai-btn:hover { background: #ff7140; }
+.ai-btn:disabled { opacity: 0.6; cursor: wait; }

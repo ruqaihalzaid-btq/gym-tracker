@@ -37,6 +37,12 @@ Table `medical_records` keeps my medical **reports**, **studies** and doctor **c
 
 These are **private**. The website only shows the Medical section when I'm signed in. The database has one rule: only a signed-in account on the `owners` list can view, add, edit or delete, and only its own records. Visitors can't even read the table. (For a short time they were public: see `09_…` and `10_…`.)
 
+### AI health summary
+
+When I'm signed in, the Medical section has a **Get my health summary** button, and each record has an **Explain** button. They send my records to Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) through OpenRouter and show a plain-language summary. This happens in a server route (`app/api/medical-summary/route.ts`) that only reads the records the database lets my signed-in account see.
+
+The OpenRouter key is a secret: it lives only in `.env.local` on my computer (never committed) and in Vercel's environment variables as `OPENROUTER_API_KEY`.
+
 ## My 3 rows
 
 | id | workout_date | exercise | muscle_group | sets | reps | weight_kg |

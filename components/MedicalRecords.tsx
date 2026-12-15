@@ -64,6 +64,40 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [msg, setMsg] = useState<Msg>({ kind: "", text: "" });
   const [filter, setFilter] = useState<"" | Kind>("");
 
+  // AI read-outs (Claude Haiku 5.5 via our /api/medical-summary route)
+  type AiState = { loading: boolean; text?: string; error?: string; truncated?: boolean };
+  const [summary, setSummary] = useState<AiState | null>(null);
+  const [explained, setExplained] = useState<Record<number, AiState>>({});
+
+  async function askAi(recordId?: number): Promise<AiState> {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) return { loading: false, error: "Please sign in again." };
+    try {
+      const res = await fetch("/api/medical-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(recordId === undefined ? {} : { recordId }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return { loading: false, error: body.error || "Couldn't get an answer. Please try again." };
+      return { loading: false, text: body.text, truncated: body.truncated };
+    } catch {
+      return { loading: false, error: "Couldn't reach the server. Check your connection." };
+    }
+  }
+
+  async function getSummary() {
+    setSummary({ loading: true });
+    setSummary(await askAi());
+  }
+
+  async function explain(id: number) {
+    setExplained((m) => ({ ...m, [id]: { loading: true } }));
+    const result = await askAi(id);
+    setExplained((m) => ({ ...m, [id]: result }));
+  }
+
   useEffect(() => {
     supabase
       .from("medical_records")
@@ -245,6 +279,21 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
       </form>
       )}
 
+      {canChange && records.length > 0 && (
+        <div className="ai-panel card">
+          <div className="ai-head">
+            <div>
+              <h3>Health summary</h3>
+              <p>Claude Haiku 5.5 reads all your records and explains them in plain words.</p>
+            </div>
+            <button type="button" className="btn" onClick={getSummary} disabled={summary?.loading}>
+              {summary?.loading ? "Reading your records…" : summary?.text ? "Summarize again" : "Get my health summary"}
+            </button>
+          </div>
+          {summary && <AiAnswer state={summary} onClose={() => setSummary(null)} />}
+        </div>
+      )}
+
       <div className="medical-head">
         <h3>Your records</h3>
         <select aria-label="Filter by type" value={filter} onChange={(e) => setFilter(e.target.value as "" | Kind)}>
@@ -280,8 +329,23 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
               {r.follow_up_date && (
                 <p className="medical-follow">Follow-up: {niceDate(r.follow_up_date)}</p>
               )}
+              {canChange && explained[r.id] && (
+                <AiAnswer
+                  state={explained[r.id]}
+                  onClose={() => setExplained(({ [r.id]: _gone, ...rest }) => rest)}
+                />
+              )}
               {canChange && (
               <footer>
+                <button
+                  type="button"
+                  className="ai-btn"
+                  aria-label={`Explain ${r.title}`}
+                  disabled={explained[r.id]?.loading}
+                  onClick={() => explain(r.id)}
+                >
+                  {explained[r.id]?.loading ? "Reading…" : "Explain"}
+                </button>
                 <button type="button" className="edit-btn" aria-label={`Edit ${r.title}`} onClick={() => startEdit(r)}>
                   Edit
                 </button>
@@ -307,5 +371,31 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
         </p>
       )}
     </section>
+  );
+}
+
+/** Shows an AI answer (or loading / error), with a reminder that it isn't medical advice. */
+function AiAnswer({
+  state,
+  onClose,
+}: {
+  state: { loading: boolean; text?: string; error?: string; truncated?: boolean };
+  onClose: () => void;
+}) {
+  if (state.loading) return <p className="ai-answer ai-loading">Claude is reading…</p>;
+  return (
+    <div className={`ai-answer ${state.error ? "ai-error" : ""}`} role="status">
+      {state.error ? <p>{state.error}</p> : <div className="ai-text">{state.text}</div>}
+      {state.truncated && <p className="ai-note">The answer was cut short. Try again for the full version.</p>}
+      {!state.error && (
+        <p className="ai-note">
+          Written by AI (Claude Haiku 5.5) from your records. It can make mistakes and is not medical advice: check
+          anything important with your doctor.
+        </p>
+      )}
+      <button type="button" className="link-btn" onClick={onClose}>
+        Close
+      </button>
+    </div>
   );
 }
