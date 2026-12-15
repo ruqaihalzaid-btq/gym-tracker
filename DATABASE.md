@@ -109,3 +109,14 @@ All the SQL is in the [`sql/`](sql/) folder:
 - `09_medical_records_public.sql` – lets anyone view my medical records (undone by 10).
 - `10_medical_records_private_again.sql` – makes my medical records private again.
 - `11_medical_files_bucket.sql` – adds the private `medical-files` bucket and its owner-only rules, and a `file_path` column on `medical_records`.
+
+## Training schedule from a medical PDF (`sql/12_training_plans.sql`)
+
+The **Training schedule** section (signed in only) turns a medical report PDF into a saved 4-week gym schedule.
+
+1. I click **Upload medical PDF**, or pick a PDF that's already in my private `medical-files` bucket under **Or use a PDF already in your bucket** → **Make schedule**.
+2. A server route (`app/api/training-schedule/route.ts`) downloads the PDF **from the bucket** with my sign-in, copies its text out, and adds my last 30 workouts (and the medical record, if that PDF belongs to one).
+3. A free AI model (`meta/muse-ember-1.1:free` first) answers with the schedule as JSON: a summary, 4 weeks of training days with exercises, sets, reps and kg, what to avoid, warning signs, and when to train harder again. The answer is checked and tidied (`parseSchedule` in `lib/medicalPrompt.ts`), and the AI is asked once more if it's unusable.
+4. It's saved in a new private table, **`training_plans`**, and shown as a timetable with a tab per week. I can open the report, print or delete a schedule. Deleting keeps the PDF if a medical record or another schedule still uses it.
+
+`training_plans` columns: `id`, `created_at`, `user_id`, `title`, `source` (which report), `medical_record_id`, `file_path` (the PDF in the bucket), `schedule` (jsonb). Same privacy rule as `medical_records`: only my own rows, only when my account is on the owners list; visitors get no access at all. Tested: the owner sees their schedule, another signed-in user sees 0, and a visitor gets "permission denied".

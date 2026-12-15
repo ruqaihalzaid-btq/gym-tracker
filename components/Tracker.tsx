@@ -9,6 +9,7 @@ import WorkoutForm from "./WorkoutForm";
 import Records from "./Records";
 import History from "./History";
 import MedicalRecords from "./MedicalRecords";
+import TrainingSchedule from "./TrainingSchedule";
 
 const byNewest = (a: Workout, b: Workout) => b.workout_date.localeCompare(a.workout_date) || b.id - a.id;
 // numeric columns can come back as strings: make them numbers
@@ -103,6 +104,7 @@ export default function Tracker() {
           <a href="#log">Log</a>
           <a href="#records">Records</a>
           <a href="#history">History</a>
+          {session && <a href="#schedule">Schedule</a>}
           {session && <a href="#medical">Medical</a>}
         </nav>
       </header>
@@ -169,6 +171,7 @@ export default function Tracker() {
         />
 
         {/* Private: only shown when signed in, and the database only returns your own records. */}
+        {session && <TrainingSchedule key={`plan-${session.user.id}`} />}
         {session && <MedicalRecords key={session.user.id} canChange />}
       </main>
 

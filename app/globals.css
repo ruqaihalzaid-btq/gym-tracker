@@ -278,3 +278,45 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-c
 .file-link { padding-left: 0; margin-top: 6px; }
 @media (max-width: 560px) { .upload-box { grid-template-columns: 1fr; } }
 .ai-title { margin: 0 0 8px; font-family: "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 0.04em; font-size: 1rem; color: var(--accent-2); }
+
+/* ---- Training schedule (from a medical PDF) ---- */
+.schedule-upload { padding: 20px; margin-bottom: 18px; }
+.schedule-upload .form-msg { flex-basis: 100%; }
+.schedule-upload .form-msg.ai-error { color: var(--err); border: 0; padding: 0; background: none; }
+.chip {
+  font: inherit; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  background: var(--panel-2); color: var(--muted); border: 1px solid var(--line);
+}
+.chip:hover { color: var(--text); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.schedule-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.schedule { padding: 24px; }
+.schedule-head { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
+.schedule-head h3 { margin: 0; font-family: "Oswald", sans-serif; text-transform: uppercase; font-size: 1.4rem; }
+.schedule-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.link-btn.danger { color: var(--err); }
+.schedule-summary { color: var(--text); line-height: 1.6; margin: 16px 0; }
+.week-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 8px; }
+.week-focus { color: var(--accent-2); margin: 8px 0 14px; font-weight: 600; }
+.day-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.day-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+.day-card h4 { margin: 0 0 10px; font-family: "Oswald", sans-serif; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+.day-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.day-card li { display: grid; gap: 2px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.day-card li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ex-name { font-weight: 600; }
+.ex-dose { color: var(--text); font-variant-numeric: tabular-nums; }
+.ex-note { color: var(--muted); font-size: 0.85rem; }
+.schedule-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin: 20px 0 8px; }
+.schedule-notes > div { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+.schedule-notes h4 { margin: 0 0 8px; font-size: 0.95rem; }
+.schedule-notes ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 6px; }
+.schedule-notes p { margin: 0; color: var(--muted); }
+.schedule-notes .warn { border-color: rgba(255, 107, 107, 0.45); }
+.schedule-notes .warn h4 { color: var(--err); }
+@media print {
+  .nav, .hero, .section:not(#schedule), .footer, .schedule-upload, .schedule-list, .schedule-actions, .week-tabs { display: none !important; }
+}
+.bucket-pick { flex-basis: 100%; display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
+.bucket-pick label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); flex: 1 1 260px; }
+.bucket-pick select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }

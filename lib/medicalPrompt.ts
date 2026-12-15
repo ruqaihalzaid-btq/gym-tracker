@@ -166,6 +166,12 @@ Rules:
 - You are not their doctor: don't tell them to start, stop or change any medicine.
 - Write for someone with no medical training, in short plain sentences. Use plain text only: short headings on their own line and "- " for bullets. No markdown symbols like ** or #.`;
 
+/** Same coach rules, but the answer must be the JSON schedule (for the saved timetable). */
+export const SCHEDULE_SYSTEM = TRAINING_SYSTEM.replace(
+  /\n- Write for someone with no medical training[^\n]*$/,
+  "\n- Write for someone with no medical training, in short plain sentences.\n- Your whole answer must be ONE JSON object in the exact shape the user asks for: no markdown, no code fences, no headings, no text before or after it."
+);
+
 export const TRAINING_TASK = `Make me a 4-week gym training plan that fits this medical record and my recent workouts.
 
 Use these sections:
@@ -177,6 +183,110 @@ Warning signs to stop: and what to do if they happen.
 When to train harder again: what needs to happen first (for example a re-test date or the doctor's OK).
 
 Today is {TODAY}. End with one short line saying this is not medical advice.`;
+
+// ---- A saved training SCHEDULE (structured, shown as a week-by-week timetable) ----
+
+export const SCHEDULE_TASK = `Turn this medical report into my 4-week gym training schedule, based on my recent workouts.
+
+Answer with one JSON object only (no markdown, no code fences, no text before or after it), in exactly this shape:
+
+{
+  "title": string,              // short, e.g. "4 weeks: easy strength while iron is low"
+  "summary": string,            // 2 to 4 plain sentences: what the report means for my training
+  "weeks": [                    // exactly 4 weeks
+    {
+      "week": 1,
+      "focus": string,          // one short line, e.g. "Light weights, learn the routine"
+      "sessions": [             // the training days of that week, 2 to 5 of them
+        {
+          "day": "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday" | "Sunday",
+          "exercises": [        // 3 to 6 exercises
+            { "name": string, "sets": number, "reps": string, "weight_kg": number or null, "note": string }
+          ]
+        }
+      ]
+    }
+  ],
+  "avoid": [string],            // what to stay away from, and why, one item each
+  "warning_signs": [string],    // when to stop, and what to do
+  "train_harder_when": string   // what must happen first, e.g. a re-test date or the doctor's OK
+}
+
+- "reps" is text, so it can be "10", "8-10" or "30 sec".
+- "weight_kg" is a number in kg, or null for bodyweight, cardio or stretching.
+- Use my exercises where the report allows them, with real weights in kg (lower than my recent ones when the report suggests caution).
+- "note" is a short tip (form, effort, rest) or "".
+
+Today is {TODAY}.`;
+
+export type ScheduleExercise = { name: string; sets: number; reps: string; weight_kg: number | null; note: string };
+export type ScheduleSession = { day: string; exercises: ScheduleExercise[] };
+export type ScheduleWeek = { week: number; focus: string; sessions: ScheduleSession[] };
+export type Schedule = {
+  title: string;
+  summary: string;
+  weeks: ScheduleWeek[];
+  avoid: string[];
+  warning_signs: string[];
+  train_harder_when: string;
+};
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** Turns the AI's answer into a safe, tidy schedule (or null if it isn't usable). */
+export function parseSchedule(text: string): Schedule | null {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  let raw: Record<string, unknown>;
+  try {
+    raw = JSON.parse(text.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const list = (v: unknown) =>
+    (Array.isArray(v) ? v : []).map((x) => str(x, 300)).filter(Boolean).slice(0, 12);
+  const num = (v: unknown) => {
+    const n = typeof v === "string" ? parseFloat(v) : v;
+    return typeof n === "number" && Number.isFinite(n) && n >= 0 && n < 1000 ? Math.round(n * 2) / 2 : null;
+  };
+
+  const weeks: ScheduleWeek[] = (Array.isArray(raw.weeks) ? raw.weeks : [])
+    .slice(0, 6)
+    .map((w: Record<string, unknown>, i: number) => ({
+      week: i + 1,
+      focus: str(w?.focus, 200),
+      sessions: (Array.isArray(w?.sessions) ? w.sessions : [])
+        .map((s: Record<string, unknown>) => ({
+          day: DAYS.find((d) => d.toLowerCase() === str(s?.day, 20).toLowerCase()) ?? "",
+          exercises: (Array.isArray(s?.exercises) ? s.exercises : [])
+            .map((e: Record<string, unknown>) => ({
+              name: str(e?.name, 80),
+              sets: Math.min(10, Math.max(1, Math.round(num(e?.sets) ?? 1))),
+              reps: str(typeof e?.reps === "number" ? String(e.reps) : e?.reps, 20) || "-",
+              weight_kg: num(e?.weight_kg),
+              note: str(e?.note, 200),
+            }))
+            .filter((e: ScheduleExercise) => e.name)
+            .slice(0, 10),
+        }))
+        .filter((s: ScheduleSession) => s.day && s.exercises.length)
+        .sort((a: ScheduleSession, b: ScheduleSession) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day))
+        .slice(0, 7),
+    }))
+    .filter((w: ScheduleWeek) => w.sessions.length);
+
+  if (!weeks.length) return null;
+  return {
+    title: str(raw.title, 120) || "4-week training schedule",
+    summary: str(raw.summary, 2000),
+    weeks,
+    avoid: list(raw.avoid),
+    warning_signs: list(raw.warning_signs),
+    train_harder_when: str(raw.train_harder_when, 600),
+  };
+}
 
 export type WorkoutLite = {
   workout_date: string;
