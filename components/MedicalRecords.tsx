@@ -101,13 +101,14 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   type AiState = { loading: boolean; text?: string; error?: string; truncated?: boolean };
   const [summary, setSummary] = useState<AiState | null>(null);
   const [explained, setExplained] = useState<Record<number, AiState>>({});
+  const [plans, setPlans] = useState<Record<number, AiState>>({});
 
-  async function askAi(recordId?: number): Promise<AiState> {
+  async function askAi(recordId?: number, endpoint = "/api/medical-summary"): Promise<AiState> {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) return { loading: false, error: "Please sign in again." };
     try {
-      const res = await fetch("/api/medical-summary", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
         body: JSON.stringify(recordId === undefined ? {} : { recordId }),
@@ -129,6 +130,12 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
     setExplained((m) => ({ ...m, [id]: { loading: true } }));
     const result = await askAi(id);
     setExplained((m) => ({ ...m, [id]: result }));
+  }
+
+  async function makePlan(id: number) {
+    setPlans((m) => ({ ...m, [id]: { loading: true } }));
+    const result = await askAi(id, "/api/training-plan");
+    setPlans((m) => ({ ...m, [id]: result }));
   }
 
   useEffect(() => {
@@ -539,6 +546,13 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
                   onClose={() => setExplained(({ [r.id]: _gone, ...rest }) => rest)}
                 />
               )}
+              {canChange && plans[r.id] && (
+                <AiAnswer
+                  state={plans[r.id]}
+                  title="Your 4-week training plan"
+                  onClose={() => setPlans(({ [r.id]: _gone, ...rest }) => rest)}
+                />
+              )}
               {canChange && (
               <footer>
                 <button
@@ -549,6 +563,15 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
                   onClick={() => explain(r.id)}
                 >
                   {explained[r.id]?.loading ? "Reading…" : "Explain"}
+                </button>
+                <button
+                  type="button"
+                  className="ai-btn"
+                  aria-label={`Make a training plan from ${r.title}`}
+                  disabled={plans[r.id]?.loading}
+                  onClick={() => makePlan(r.id)}
+                >
+                  {plans[r.id]?.loading ? "Planning…" : "Training plan"}
                 </button>
                 <button type="button" className="edit-btn" aria-label={`Edit ${r.title}`} onClick={() => startEdit(r)}>
                   Edit
@@ -582,13 +605,16 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
 function AiAnswer({
   state,
   onClose,
+  title,
 }: {
   state: { loading: boolean; text?: string; error?: string; truncated?: boolean };
   onClose: () => void;
+  title?: string;
 }) {
-  if (state.loading) return <p className="ai-answer ai-loading">The free AI is reading… this can take 1 to 3 minutes.</p>;
+  if (state.loading) return <p className="ai-answer ai-loading">The free AI is working… usually under a minute, sometimes up to 3.</p>;
   return (
     <div className={`ai-answer ${state.error ? "ai-error" : ""}`} role="status">
+      {title && !state.error && <h5 className="ai-title">{title}</h5>}
       {state.error ? <p>{state.error}</p> : <div className="ai-text">{state.text}</div>}
       {state.truncated && <p className="ai-note">The answer was cut short. Try again for the full version.</p>}
       {!state.error && (

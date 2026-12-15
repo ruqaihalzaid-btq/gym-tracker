@@ -52,6 +52,12 @@ In the Medical form there's an **Upload a file** button. I choose a PDF or a pho
 3. A server route (`app/api/medical-read/route.ts`) sends that text to a free AI model through OpenRouter, using the same `OPENROUTER_API_KEY`, and it fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date. If the findings contain a number that isn't in the file's text, the form warns me, because free models can make things up.
 4. **Nothing is saved until I check the form and click Save.** The record then keeps a link to its file (the new `file_path` column), with an **Open the original file** button. Deleting the record deletes its file too.
 
+### Training plan from a medical record
+
+Each medical record has a **Training plan** button. A server route (`app/api/training-plan/route.ts`) reads that record, the full text of its PDF if one is attached, and my last 30 workouts, then asks a free AI model for a 4-week gym plan: what the report means for training, a weekly schedule, each week's exercises with sets, reps and weights in kg, what to avoid, warning signs to stop, and when to train harder again. The doctor's advice in the record always comes first. It's shown on the page, not saved.
+
+The best free model in my tests (Dec 2026) was `meta/muse-ember-1.1:free`: it read a lab report's text correctly 3 times out of 3 and wrote the plan in about 10 seconds. It's first in `FREE_MODELS`, with two slower free models as backups. It's only ever given text, never pictures, because with a picture it made up a different report.
+
 ## My 3 rows
 
 | id | workout_date | exercise | muscle_group | sets | reps | weight_kg |
