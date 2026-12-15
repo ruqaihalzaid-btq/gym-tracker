@@ -39,7 +39,7 @@ These are **private**. The website only shows the Medical section when I'm signe
 
 ### AI health summary
 
-When I'm signed in, the Medical section has a **Get my health summary** button, and each record has an **Explain** button. They send my records to Claude Haiku 5.5 (`anthropic/claude-haiku-5.5`) through OpenRouter and show a plain-language summary. This happens in a server route (`app/api/medical-summary/route.ts`) that only reads the records the database lets my signed-in account see.
+When I'm signed in, the Medical section has a **Get my health summary** button, and each record has an **Explain** button. They send my records to a **free** AI model through OpenRouter and show a plain-language summary. The free models are listed in `lib/medicalPrompt.ts` (`FREE_MODELS`); if one is busy, OpenRouter tries the next. They cost nothing but can take 1 to 3 minutes, and sometimes they're all busy. This happens in a server route (`app/api/medical-summary/route.ts`) that only reads the records the database lets my signed-in account see.
 
 The OpenRouter key is a secret: it lives only in `.env.local` on my computer (never committed) and in Vercel's environment variables as `OPENROUTER_API_KEY`.
 
@@ -48,8 +48,8 @@ The OpenRouter key is a secret: it lives only in `.env.local` on my computer (ne
 In the Medical form there's an **Upload a file** button. I choose a PDF or a photo of a report (up to 10 MB) and:
 
 1. The file is saved in a **private storage bucket** called `medical-files`, in a folder named after my account. Only my signed-in account (on the owners list) can upload, open or delete files there. Visitors get nothing.
-2. A server route (`app/api/medical-read/route.ts`) opens the file with my sign-in and sends it to Claude Haiku 5.5 through OpenRouter, using the same `OPENROUTER_API_KEY`.
-3. Claude fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date.
+2. The file's **text** is read first: for a PDF, the server copies the text out of it; for a photo, my browser reads the text in the picture (free text recognition, `tesseract.js`). A scanned PDF has no text, so for those I upload a photo of each page instead.
+3. A server route (`app/api/medical-read/route.ts`) sends that text to a free AI model through OpenRouter, using the same `OPENROUTER_API_KEY`, and it fills in the form: type, title, date, doctor/lab, findings (every value with its unit and normal range), recommendations and follow-up date. If the findings contain a number that isn't in the file's text, the form warns me, because free models can make things up.
 4. **Nothing is saved until I check the form and click Save.** The record then keeps a link to its file (the new `file_path` column), with an **Open the original file** button. Deleting the record deletes its file too.
 
 ## My 3 rows

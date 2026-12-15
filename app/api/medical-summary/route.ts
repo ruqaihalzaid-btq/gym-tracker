@@ -1,13 +1,13 @@
-// Reads the signed-in owner's medical records and asks Claude Haiku 5.5 (through
+// Reads the signed-in owner's medical records and asks a free AI model (through
 // OpenRouter) for a plain-language summary. Runs only on the server, so the
 // OpenRouter key never reaches the browser.
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/lib/supabase";
-import { EXPLAIN_TASK, MODEL, SUMMARY_TASK, SYSTEM, formatRecords, type Rec } from "@/lib/medicalPrompt";
+import { EXPLAIN_TASK, SUMMARY_TASK, SYSTEM, formatRecords, openRouterBody, type Rec } from "@/lib/medicalPrompt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 
@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     return json({ error: recordId !== null ? "Record not found." : "Add a medical record first." }, 404);
   }
 
-  // 3. Ask Claude Haiku 5.5 through OpenRouter.
+  // 3. Ask a free AI model through OpenRouter.
   const today = new Date().toISOString().slice(0, 10);
   const task = (recordId !== null ? EXPLAIN_TASK : SUMMARY_TASK).replace("{TODAY}", today);
   const userMessage = `${task}\n\n<records>\n${formatRecords(records as Rec[])}\n</records>`;
@@ -60,15 +60,16 @@ export async function POST(req: Request) {
         "Content-Type": "application/json",
         "X-Title": "IronLog",
       },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 8000,
-        messages: [
-          { role: "system", content: SYSTEM },
-          { role: "user", content: userMessage },
-        ],
-      }),
-      signal: AbortSignal.timeout(55_000),
+      body: JSON.stringify(
+        openRouterBody(
+          [
+            { role: "system", content: SYSTEM },
+            { role: "user", content: userMessage },
+          ],
+          12000
+        )
+      ),
+      signal: AbortSignal.timeout(280_000),
     });
   } catch (err) {
     console.error(err);
@@ -83,8 +84,8 @@ export async function POST(req: Request) {
         ? "The OpenRouter key was rejected. Check OPENROUTER_API_KEY."
         : res.status === 402
           ? "Your OpenRouter account is out of credits."
-          : res.status === 429
-            ? "Too many requests right now. Please wait a moment and try again."
+          : res.status === 429 || res.status === 503
+            ? "The free AI models are busy right now. Please wait a minute and try again."
             : "The AI couldn't answer right now. Please try again.";
     return json({ error: msg }, 502);
   }
@@ -95,5 +96,5 @@ export async function POST(req: Request) {
     console.error("Empty OpenRouter answer", choice?.finish_reason, data);
     return json({ error: "The AI didn't give an answer. Please try again." }, 502);
   }
-  return json({ text: text.trim(), truncated: choice?.finish_reason === "length", model: MODEL });
+  return json({ text: text.trim(), truncated: choice?.finish_reason === "length", model: data?.model });
 }

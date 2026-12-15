@@ -30,6 +30,20 @@ const safeName = (name: string) =>
     .replace(/^-+|-+$/g, "")
     .slice(-80) || "report";
 
+/** Small photos are read badly, so enlarge them (up to 2500 px on the long side) before reading the text. */
+async function enlargeForReading(file: File): Promise<Blob> {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(4, 2500 / Math.max(img.width, img.height));
+  if (scale <= 1.2) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((done) => canvas.toBlob((b) => done(b ?? file), "image/png"));
+}
+
 const KINDS = ["Report", "Study", "Consultation"] as const;
 type Kind = (typeof KINDS)[number];
 
@@ -83,7 +97,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
   const [reading, setReading] = useState<Msg & { busy: boolean }>({ kind: "", text: "", busy: false });
   const fileInput = useRef<HTMLInputElement>(null);
 
-  // AI read-outs (Claude Haiku 5.5 via our /api/medical-summary route)
+  // AI read-outs (a free AI model via our /api/medical-summary route)
   type AiState = { loading: boolean; text?: string; error?: string; truncated?: boolean };
   const [summary, setSummary] = useState<AiState | null>(null);
   const [explained, setExplained] = useState<Record<number, AiState>>({});
@@ -181,12 +195,37 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
     }
     setF((prev) => ({ ...prev, file_path: path }));
 
-    setReading({ kind: "", text: "Claude is reading your file… this can take up to a minute.", busy: true });
+    // Photos: read the text out of the picture here in the browser (free text recognition).
+    // PDFs: the server copies the text out of the PDF itself.
+    let photoText: string | undefined;
+    if (file.type.startsWith("image/")) {
+      setReading({ kind: "", text: "Reading the text in your photo…", busy: true });
+      try {
+        const { createWorker } = await import("tesseract.js");
+        const worker = await createWorker("eng");
+        photoText = (await worker.recognize(await enlargeForReading(file))).data.text;
+        await worker.terminate();
+      } catch (err) {
+        console.error(err);
+        setReading({
+          kind: "error",
+          text: "Couldn't read the text in this photo. The file is attached, so you can fill in the form yourself.",
+          busy: false,
+        });
+        return;
+      }
+    }
+
+    setReading({
+      kind: "",
+      text: "The free AI is filling in the form from your file… this can take 1 to 3 minutes. Keep this page open.",
+      busy: true,
+    });
     try {
       const res = await fetch("/api/medical-read", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ path }),
+        body: JSON.stringify({ path, text: photoText }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.fields) {
@@ -208,11 +247,22 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
         recommendations: got.recommendations || prev.recommendations,
         follow_up_date: got.follow_up_date || prev.follow_up_date,
       }));
-      setReading({
-        kind: "ok",
-        text: "Done: Claude filled in the form below. Check every field against your file, fix anything wrong, then click Save.",
-        busy: false,
-      });
+      const unmatched = (body.unmatched ?? []) as string[];
+      setReading(
+        unmatched.length
+          ? {
+              kind: "error",
+              text: `Filled in, but careful: these numbers in Findings aren't in your file: ${unmatched
+                .slice(0, 8)
+                .join(", ")}. The AI may have misread or made them up. Fix them against your file before you save.`,
+              busy: false,
+            }
+          : {
+              kind: "ok",
+              text: "Done: the free AI filled in the form below. Check every field against your file, fix anything wrong, then click Save.",
+              busy: false,
+            }
+      );
     } catch {
       setReading({ kind: "error", text: "Couldn't reach the server. Check your connection.", busy: false });
     }
@@ -317,7 +367,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
         <div className="wide upload-box">
           <div>
             <strong>Have the report as a file?</strong>
-            <p>Upload a PDF or photo and Claude will fill in this form for you. You check it, then save.</p>
+            <p>Upload a PDF or a clear photo and a free AI will fill in this form for you. You check it, then save.</p>
           </div>
           <input
             ref={fileInput}
@@ -433,7 +483,7 @@ export default function MedicalRecords({ canChange }: { canChange: boolean }) {
           <div className="ai-head">
             <div>
               <h3>Health summary</h3>
-              <p>Claude Haiku 5.5 reads all your records and explains them in plain words.</p>
+              <p>A free AI model reads all your records and explains them in plain words. It can take 1 to 3 minutes.</p>
             </div>
             <button type="button" className="btn" onClick={getSummary} disabled={summary?.loading}>
               {summary?.loading ? "Reading your records…" : summary?.text ? "Summarize again" : "Get my health summary"}
@@ -536,14 +586,14 @@ function AiAnswer({
   state: { loading: boolean; text?: string; error?: string; truncated?: boolean };
   onClose: () => void;
 }) {
-  if (state.loading) return <p className="ai-answer ai-loading">Claude is reading…</p>;
+  if (state.loading) return <p className="ai-answer ai-loading">The free AI is reading… this can take 1 to 3 minutes.</p>;
   return (
     <div className={`ai-answer ${state.error ? "ai-error" : ""}`} role="status">
       {state.error ? <p>{state.error}</p> : <div className="ai-text">{state.text}</div>}
       {state.truncated && <p className="ai-note">The answer was cut short. Try again for the full version.</p>}
       {!state.error && (
         <p className="ai-note">
-          Written by AI (Claude Haiku 5.5) from your records. It can make mistakes and is not medical advice: check
+          Written by a free AI model from your records. It can make mistakes and is not medical advice: check
           anything important with your doctor.
         </p>
       )}
