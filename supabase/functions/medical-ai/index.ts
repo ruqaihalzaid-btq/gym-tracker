@@ -308,7 +308,7 @@ async function schedule({ db, userId, apiKey, body }: Ctx) {
     .single();
   if (error || !saved) {
     console.error(error);
-    throw new Fail(500, "Made the schedule but couldn't save it. Is this account on the owners list?");
+    throw new Fail(500, "Made the schedule but couldn't save it. Please sign in again and retry.");
   }
   return { plan: saved, model };
 }

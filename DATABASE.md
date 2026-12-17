@@ -120,3 +120,15 @@ The **Training schedule** section (signed in only) turns a medical report PDF in
 4. It's saved in a new private table, **`training_plans`**, and shown as a timetable with a tab per week. I can open the report, print or delete a schedule. Deleting keeps the PDF if a medical record or another schedule still uses it.
 
 `training_plans` columns: `id`, `created_at`, `user_id`, `title`, `source` (which report), `medical_record_id`, `file_path` (the PDF in the bucket), `schedule` (jsonb). Same privacy rule as `medical_records`: only my own rows, only when my account is on the owners list; visitors get no access at all. Tested: the owner sees their schedule, another signed-in user sees 0, and a visitor gets "permission denied".
+
+## Every user has their own private account (`sql/13_every_user_private.sql`)
+
+Anyone can **Create account** on the site (email and password; Supabase sends a confirmation email first). After that, each person has their own private space:
+
+- **workouts** now has a `user_id` column (filled in automatically with the signed-in person). My 7 existing workouts were given to my account.
+- One rule per table: a signed-in person can only see, add, edit and delete **their own** rows, in `workouts`, `medical_records` and `training_plans`.
+- **Files:** each person has their own folder (named after their user id) in the private `medical-files` bucket and can only upload, open and delete files there.
+- **Visitors who aren't signed in see nothing** from the database: the home page shows the sign-in / create account box instead of workouts.
+- The `owners` table is no longer used for access (kept, unused).
+
+Tested: my account sees my 7 workouts, 1 schedule and 1 file; a different signed-in account sees 0 of each; a visitor gets "permission denied" for reading or adding; and another account can't write a workout into my account.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase, supabasePublic, type NewWorkout, type Workout } from "@/lib/supabase";
+import { supabase, type NewWorkout, type Workout } from "@/lib/supabase";
 import { kg, niceDate } from "@/lib/format";
 import AuthBox from "./AuthBox";
 import WorkoutForm from "./WorkoutForm";
@@ -22,8 +22,18 @@ export default function Tracker() {
   const [session, setSession] = useState<Session | null>(null);
   const [editing, setEditing] = useState<Workout | null>(null);
 
+  const userId = session?.user.id;
+
+  // Each person sees only their own workouts (the database enforces it).
   useEffect(() => {
-    supabasePublic
+    setWorkouts([]);
+    setLoadError(false);
+    if (!userId) {
+      setLoaded(true);
+      return;
+    }
+    setLoaded(false);
+    supabase
       .from("workouts")
       .select("*")
       .order("workout_date", { ascending: false })
@@ -37,7 +47,9 @@ export default function Tracker() {
         }
         setLoaded(true);
       });
+  }, [userId]);
 
+  useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
       setSession(s);
@@ -54,7 +66,7 @@ export default function Tracker() {
         : supabase.from("workouts").insert(row).select();
       const { data, error } = await query;
       if (error) throw error;
-      // The database refuses quietly (no rows back) when the account isn't an owner.
+      // The database refuses quietly (no rows back) if the row isn't this account's.
       if (!data?.length) throw new Error("not-owner");
       const saved = clean(data[0] as Workout);
       setWorkouts((list) =>
@@ -92,7 +104,7 @@ export default function Tracker() {
     null
   );
   const volume = workouts.reduce((sum, w) => sum + w.sets * w.reps * w.weight_kg, 0);
-  const show = (text: string) => (loaded ? text : "–");
+  const show = (text: string) => (session && loaded ? text : "–");
 
   return (
     <>
@@ -101,9 +113,9 @@ export default function Tracker() {
           IRON<span>LOG</span>
         </a>
         <nav>
-          <a href="#log">Log</a>
-          <a href="#records">Records</a>
-          <a href="#history">History</a>
+          <a href="#log">{session ? "Log" : "Sign in"}</a>
+          {session && <a href="#records">Records</a>}
+          {session && <a href="#history">History</a>}
           {session && <a href="#schedule">Schedule</a>}
           {session && <a href="#medical">Medical</a>}
         </nav>
@@ -118,9 +130,12 @@ export default function Tracker() {
               <br />
               <span>Get stronger.</span>
             </h1>
-            <p className="lead">Every set, rep and kilo in one place, saved in your own database.</p>
+            <p className="lead">
+              Every set, rep and kilo in one place. Create a free account: your workouts, medical records and
+              training schedules are private to you.
+            </p>
             <a href="#log" className="btn">
-              Log a workout
+              {session ? "Log a workout" : "Sign in or create an account"}
             </a>
           </div>
           <div className="stats" aria-live="polite">
@@ -140,7 +155,7 @@ export default function Tracker() {
         </section>
 
         <section id="log" className="section">
-          <h2 className="section-title">Log a workout</h2>
+          <h2 className="section-title">{session ? "Log a workout" : "Sign in"}</h2>
           {session ? (
             <>
               <p className="signed-in">
@@ -156,19 +171,23 @@ export default function Tracker() {
           )}
         </section>
 
-        <section id="records" className="section">
-          <h2 className="section-title">Personal records</h2>
-          <Records workouts={workouts} />
-        </section>
+        {session && (
+          <>
+            <section id="records" className="section">
+              <h2 className="section-title">Personal records</h2>
+              <Records workouts={workouts} />
+            </section>
 
-        <History
-          workouts={workouts}
-          loaded={loaded}
-          loadError={loadError}
-          canChange={Boolean(session)}
-          onEdit={startEdit}
-          onDelete={deleteWorkout}
-        />
+            <History
+              workouts={workouts}
+              loaded={loaded}
+              loadError={loadError}
+              canChange
+              onEdit={startEdit}
+              onDelete={deleteWorkout}
+            />
+          </>
+        )}
 
         {/* Private: only shown when signed in, and the database only returns your own records. */}
         {session && <TrainingSchedule key={`plan-${session.user.id}`} />}

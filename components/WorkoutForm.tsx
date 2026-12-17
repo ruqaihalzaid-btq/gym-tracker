@@ -99,7 +99,7 @@ export default function WorkoutForm({
       setMsg({
         kind: "error",
         text: notOwner
-          ? "This account isn't allowed to change workouts."
+          ? "Couldn't save this workout to your account. Please sign in again."
           : "Couldn't save. Check every field and try again.",
       });
     } finally {

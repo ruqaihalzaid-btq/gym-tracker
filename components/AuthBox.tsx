@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 type Msg = { kind: "" | "ok" | "error"; text: string };
 
-/** Sign in, or create an account. Only the owner's account can add workouts. */
+/** Sign in, or create an account. Every account is private: each person only sees their own data. */
 export default function AuthBox() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [busy, setBusy] = useState(false);
@@ -68,7 +68,9 @@ export default function AuthBox() {
 
   return (
     <form className="card form" onSubmit={onSubmit}>
-      <p className="wide signin-note">Only the owner can add workouts. Sign in to log one.</p>
+      <p className="wide signin-note">
+        Sign in, or create a free account. Your workouts, medical records and schedules are private: only you can see them.
+      </p>
       <label>
         Email
         <input type="email" name="email" autoComplete="username" required />

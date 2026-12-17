@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { callAi } from "@/lib/ai";
 import { niceDate, today } from "@/lib/format";
 
-/** Private: only the signed-in owner can see and change these (the database enforces it). */
+/** Private: each signed-in person only sees and changes their own records (the database enforces it). */
 export type MedicalRecord = {
   id: number;
   record_date: string;
