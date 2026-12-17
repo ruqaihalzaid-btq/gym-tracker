@@ -101,7 +101,7 @@ h1, h2, h3, .logo, .btn, .stat strong, .record-weight {
 
 /* Form */
 .form {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 20px;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 20px;
   padding: clamp(20px, 3vw, 32px);
 }
 .form label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
@@ -170,11 +170,11 @@ td.notes { color: var(--muted); }
 
 @media (max-width: 720px) {
   .stats { grid-template-columns: 1fr; margin-top: 40px; }
-  .form { grid-template-columns: 1fr 1fr; }
+  .form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nav nav a:nth-child(3) { display: none; }
 }
 @media (max-width: 440px) {
-  .form { grid-template-columns: 1fr; }
+  .form { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Delete buttons in History (only shown when signed in) */
@@ -320,3 +320,17 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-c
 .bucket-pick { flex-basis: 100%; display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 14px; }
 .bucket-pick label { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); flex: 1 1 260px; }
 .bucket-pick select { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+
+/* ---- Admin page (/admin) ---- */
+.admin { max-width: 1100px; margin: 0 auto; }
+.admin-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; }
+.admin-note { color: var(--muted); margin: 0 0 18px; }
+.admin-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 8px 0 32px; }
+.admin-stat small { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 4px; }
+.admin-users-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.admin-users-head h2 { margin: 0; font-size: 1.2rem; text-transform: uppercase; }
+.admin-search { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 240px; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tag { margin-left: 8px; }
+.tag-warn { color: var(--accent-2); }
+.nav nav .link-btn { font-size: 0.95rem; }

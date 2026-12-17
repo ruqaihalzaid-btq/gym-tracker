@@ -132,3 +132,14 @@ Anyone can **Create account** on the site (email and password; Supabase sends a 
 - The `owners` table is no longer used for access (kept, unused).
 
 Tested: my account sees my 7 workouts, 1 schedule and 1 file; a different signed-in account sees 0 of each; a visitor gets "permission denied" for reading or adding; and another account can't write a workout into my account.
+
+## Admin page (`/admin`, `sql/14_admin_overview.sql`)
+
+The site has an admin page at **/admin**. An **Admin** link appears in the menu only for admin accounts.
+
+- **Who is an admin:** accounts on the `owners` list (just me). To add another admin, add their user id to `public.owners` in Supabase.
+- **What it shows:** totals (accounts, confirmed emails, new and active this week, workouts, medical records, schedules, files and their size) and a list of accounts with email, join date, last sign-in and **counts** of their workouts, records, schedules and files.
+- **What it never shows:** anyone's actual workouts, medical records or files. Those stay private to each account.
+- **How it's protected:** the database function `admin_overview()` checks that the caller is on the owners list before it counts anything ("security definer" lets it count across all accounts). Visitors can't call it at all.
+
+Tested: my account gets the totals (1 account, 7 workouts, 1 schedule, 1 file of 0.53 MB); another signed-in account gets "Admins only"; a visitor gets "permission denied".

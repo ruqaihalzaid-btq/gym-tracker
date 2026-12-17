@@ -23,6 +23,19 @@ export default function Tracker() {
   const [editing, setEditing] = useState<Workout | null>(null);
 
   const userId = session?.user.id;
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  // Admins are the accounts on the owners list (each account can only see its own row there).
+  useEffect(() => {
+    setIsAdmin(false);
+    if (!userId) return;
+    supabase
+      .from("owners")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data }) => setIsAdmin(Boolean(data)));
+  }, [userId]);
 
   // Each person sees only their own workouts (the database enforces it).
   useEffect(() => {
@@ -118,6 +131,7 @@ export default function Tracker() {
           {session && <a href="#history">History</a>}
           {session && <a href="#schedule">Schedule</a>}
           {session && <a href="#medical">Medical</a>}
+          {isAdmin && <a href="/admin">Admin</a>}
         </nav>
       </header>
 
