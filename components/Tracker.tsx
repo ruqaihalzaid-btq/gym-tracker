@@ -10,6 +10,7 @@ import Records from "./Records";
 import History from "./History";
 import MedicalRecords from "./MedicalRecords";
 import TrainingSchedule from "./TrainingSchedule";
+import Gallery from "./Gallery";
 
 const byNewest = (a: Workout, b: Workout) => b.workout_date.localeCompare(a.workout_date) || b.id - a.id;
 // numeric columns can come back as strings: make them numbers
@@ -24,11 +25,20 @@ export default function Tracker() {
 
   const userId = session?.user.id;
   const [isAdmin, setIsAdmin] = useState(false);
+  const [isPhotographer, setIsPhotographer] = useState(false);
 
   // Admins are the accounts on the owners list (each account can only see its own row there).
   useEffect(() => {
     setIsAdmin(false);
+    setIsPhotographer(false);
     if (!userId) return;
+    // Photographers were chosen at sign-up (each account can only see its own row).
+    supabase
+      .from("photographers")
+      .select("user_id")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data }) => setIsPhotographer(Boolean(data)));
     supabase
       .from("owners")
       .select("user_id")
@@ -129,6 +139,7 @@ export default function Tracker() {
           <a href="#log">{session ? "Log" : "Sign in"}</a>
           {session && <a href="#records">Records</a>}
           {session && <a href="#history">History</a>}
+          {session && <a href="#gallery">Gallery</a>}
           {session && <a href="#schedule">Schedule</a>}
           {session && <a href="#medical">Medical</a>}
           {isAdmin && <a href="/admin">Admin</a>}
@@ -204,6 +215,7 @@ export default function Tracker() {
         )}
 
         {/* Private: only shown when signed in, and the database only returns your own records. */}
+        {session && <Gallery key={`gallery-${session.user.id}`} userId={session.user.id} isPhotographer={isPhotographer} />}
         {session && <TrainingSchedule key={`plan-${session.user.id}`} />}
         {session && <MedicalRecords key={session.user.id} canChange />}
       </main>

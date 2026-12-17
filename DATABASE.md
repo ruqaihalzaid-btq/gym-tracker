@@ -143,3 +143,15 @@ The site has an admin page at **/admin**. An **Admin** link appears in the menu 
 - **How it's protected:** the database function `admin_overview()` checks that the caller is on the owners list before it counts anything ("security definer" lets it count across all accounts). Visitors can't call it at all.
 
 Tested: my account gets the totals (1 account, 7 workouts, 1 schedule, 1 file of 0.53 MB); another signed-in account gets "Admins only"; a visitor gets "permission denied".
+
+## Photographer accounts and the members' gallery (`sql/15_photographers.sql`)
+
+- At **Create account** there's a box: **"I'm a photographer"**. When it's ticked, a database trigger adds the new account to the `photographers` list. It only reads that choice once, when the account is created.
+- A **Gallery** section (signed-in members only) shows the photos. **Photographers** also get an upload form (JPG, PNG or WEBP, up to 10 MB, with an optional caption) and can **edit the caption or delete their own photos**. Nobody can change anyone else's photos.
+- Photos are stored in a new **private bucket, `gallery`**, in a folder per photographer; the table `gallery_photos` keeps one row per photo (`path`, `caption`, who uploaded it, when). Members see them through short-lived links; visitors can't see them at all.
+- Photographers are normal members too: they have their own private gym tracker.
+- The admin page shows how many photographers and gallery photos there are, and tags photographer accounts.
+
+Tested with two temporary accounts (removed after the test): ticking the box made a photographer and not ticking it didn't; the photographer could add a photo; a normal member could see it but not add, edit or delete photos; a visitor gets "permission denied".
+
+**Email confirmation is off** (Supabase → Authentication → Sign In / Providers → "Confirm email"): new accounts can sign in straight away without clicking an email link.

@@ -18,6 +18,8 @@ type Totals = {
   workouts_7d: number;
   medical_records: number;
   training_plans: number;
+  photographers: number;
+  gallery_photos: number;
   files: number;
   files_mb: number;
 };
@@ -27,6 +29,8 @@ type UserRow = {
   last_sign_in_at: string | null;
   confirmed: boolean;
   is_admin: boolean;
+  is_photographer: boolean;
+  gallery_photos: number;
   workouts: number;
   medical_records: number;
   training_plans: number;
@@ -132,6 +136,7 @@ export default function AdminDashboard() {
               <Stat label="Workouts" value={fmt(state.data.totals.workouts)} sub={`${fmt(state.data.totals.workouts_7d)} in 7 days`} />
               <Stat label="Medical records" value={fmt(state.data.totals.medical_records)} sub="all accounts" />
               <Stat label="Training schedules" value={fmt(state.data.totals.training_plans)} sub="all accounts" />
+              <Stat label="Photographers" value={fmt(state.data.totals.photographers)} sub={`${fmt(state.data.totals.gallery_photos)} gallery photos`} />
               <Stat label="Files" value={fmt(state.data.totals.files)} sub={`${state.data.totals.files_mb} MB in the bucket`} />
             </div>
 
@@ -157,6 +162,7 @@ export default function AdminDashboard() {
                     <th className="num">Medical</th>
                     <th className="num">Schedules</th>
                     <th className="num">Files</th>
+                    <th className="num">Photos</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -165,6 +171,7 @@ export default function AdminDashboard() {
                       <td>
                         {u.email}
                         {u.is_admin && <span className="tag">admin</span>}
+                        {u.is_photographer && <span className="tag">photographer</span>}
                         {!u.confirmed && <span className="tag tag-warn">email not confirmed</span>}
                       </td>
                       <td>{day(u.created_at)}</td>
@@ -173,11 +180,12 @@ export default function AdminDashboard() {
                       <td className="num">{fmt(u.medical_records)}</td>
                       <td className="num">{fmt(u.training_plans)}</td>
                       <td className="num">{fmt(u.files)}</td>
+                      <td className="num">{fmt(u.gallery_photos)}</td>
                     </tr>
                   ))}
                   {!users.length && (
                     <tr>
-                      <td colSpan={7} className="empty">
+                      <td colSpan={8} className="empty">
                         No accounts match.
                       </td>
                     </tr>

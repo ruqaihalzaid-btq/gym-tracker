@@ -24,6 +24,8 @@ begin
       'workouts_7d',      (select count(*) from public.workouts where created_at > now() - interval '7 days'),
       'medical_records',  (select count(*) from public.medical_records),
       'training_plans',   (select count(*) from public.training_plans),
+      'photographers',    (select count(*) from public.photographers),
+      'gallery_photos',   (select count(*) from public.gallery_photos),
       'files',            (select count(*) from storage.objects where bucket_id = 'medical-files'),
       'files_mb',         (select round(coalesce(sum((metadata->>'size')::bigint), 0) / 1048576.0, 2)
                              from storage.objects where bucket_id = 'medical-files')
@@ -37,6 +39,8 @@ begin
           au.last_sign_in_at,
           au.email_confirmed_at is not null as confirmed,
           exists (select 1 from public.owners o where o.user_id = au.id) as is_admin,
+          exists (select 1 from public.photographers p where p.user_id = au.id) as is_photographer,
+          (select count(*) from public.gallery_photos g where g.user_id = au.id) as gallery_photos,
           (select count(*) from public.workouts w where w.user_id = au.id) as workouts,
           (select count(*) from public.medical_records m where m.user_id = au.id) as medical_records,
           (select count(*) from public.training_plans t where t.user_id = au.id) as training_plans,

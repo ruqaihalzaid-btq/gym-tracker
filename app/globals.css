@@ -334,3 +334,24 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .tag { margin-left: 8px; }
 .tag-warn { color: var(--accent-2); }
 .nav nav .link-btn { font-size: 0.95rem; }
+
+/* ---- Gallery (members only) ---- */
+.gallery-intro { color: var(--muted); margin: -8px 0 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.gallery-upload { margin-bottom: 20px; align-items: end; }
+.gallery-caption { grid-column: span 1; }
+.check-row { flex-direction: row !important; align-items: flex-start; gap: 10px !important; color: var(--text) !important; font-size: 0.95rem !important; }
+.check-row input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.gallery-item { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; display: flex; flex-direction: column; }
+.gallery-thumb { all: unset; cursor: zoom-in; display: block; aspect-ratio: 4 / 3; background: var(--panel-2); }
+.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-thumb:focus-visible { outline: 2px solid var(--accent); }
+.gallery-item figcaption { padding: 10px 12px 12px; display: grid; gap: 4px; font-size: 0.92rem; }
+.gallery-item small { color: var(--muted); }
+.gallery-actions { display: flex; gap: 2px; }
+.gallery-actions .link-btn { padding-left: 0; }
+.caption-edit { display: flex; gap: 6px; align-items: center; }
+.caption-edit input { flex: 1; padding: 6px 10px; }
+.lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
+.lightbox img { max-width: 100%; max-height: 78vh; border-radius: 12px; }
+.lightbox p { color: var(--text); margin: 0; }

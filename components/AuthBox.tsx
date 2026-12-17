@@ -23,6 +23,7 @@ export default function AuthBox() {
     const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
     const passwordInput = form.elements.namedItem("password") as HTMLInputElement;
     const password = passwordInput.value;
+    const photographer = Boolean((form.elements.namedItem("photographer") as HTMLInputElement | null)?.checked);
     setBusy(true);
 
     if (signup) {
@@ -30,7 +31,11 @@ export default function AuthBox() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: window.location.origin + window.location.pathname },
+        options: {
+          emailRedirectTo: window.location.origin + window.location.pathname,
+          // Read once by the database when the account is created (see sql/15_photographers.sql).
+          data: photographer ? { role: "photographer" } : {},
+        },
       });
       setBusy(false);
       if (error) {
@@ -85,6 +90,14 @@ export default function AuthBox() {
           required
         />
       </label>
+      {signup && (
+        <label className="wide check-row">
+          <input type="checkbox" name="photographer" />
+          <span>
+            <strong>I&apos;m a photographer.</strong> I&apos;ll upload gym photos to the members&apos; gallery.
+          </span>
+        </label>
+      )}
       <button type="submit" className="btn wide" disabled={busy}>
         {signup ? "Create account" : "Sign in"}
       </button>
