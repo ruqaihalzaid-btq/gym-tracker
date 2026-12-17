@@ -155,3 +155,9 @@ Tested: my account gets the totals (1 account, 7 workouts, 1 schedule, 1 file of
 Tested with two temporary accounts (removed after the test): ticking the box made a photographer and not ticking it didn't; the photographer could add a photo; a normal member could see it but not add, edit or delete photos; a visitor gets "permission denied".
 
 **Email confirmation is off** (Supabase → Authentication → Sign In / Providers → "Confirm email"): new accounts can sign in straight away without clicking an email link.
+
+## Profile page (`/profile`, `sql/16_profiles.sql`)
+
+- Every signed-in person has a **Profile** page (link in the menu): a profile photo, name, email, account type (member / photographer / admin), join date, their totals (exercises, heaviest lift, total volume, medical records, schedules, gallery photos) and BMI.
+- They can edit their **name, weight, height and fitness goal**, add/change/remove a **photo**, and **change their password**.
+- Saved in the `profiles` table (one row per person); photos go in a private **`avatars`** bucket, in a folder per person. Only the owner can see or change their own profile and photo; visitors get "permission denied".

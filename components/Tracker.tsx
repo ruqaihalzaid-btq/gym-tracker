@@ -142,6 +142,7 @@ export default function Tracker() {
           {session && <a href="#gallery">Gallery</a>}
           {session && <a href="#schedule">Schedule</a>}
           {session && <a href="#medical">Medical</a>}
+          {session && <a href="/profile">Profile</a>}
           {isAdmin && <a href="/admin">Admin</a>}
         </nav>
       </header>

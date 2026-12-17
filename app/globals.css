@@ -355,3 +355,17 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .lightbox { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; }
 .lightbox img { max-width: 100%; max-height: 78vh; border-radius: 12px; }
 .lightbox p { color: var(--text); margin: 0; }
+
+/* ---- Profile page ---- */
+.profile { max-width: 900px; margin: 0 auto; display: grid; gap: 20px; padding-bottom: 48px; }
+.profile .section-title { margin-bottom: 0; }
+.profile-head { display: flex; gap: 24px; align-items: center; padding: 24px; flex-wrap: wrap; }
+.avatar { width: 112px; height: 112px; border-radius: 50%; overflow: hidden; flex: none; background: var(--panel-2); border: 2px solid var(--accent); display: grid; place-items: center; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar span { font-size: 2.6rem; font-weight: 700; color: var(--accent); }
+.profile-id { display: grid; gap: 6px; min-width: 0; }
+.profile-id h2 { margin: 0; font-size: 1.5rem; text-transform: uppercase; overflow-wrap: anywhere; }
+.profile-id p { margin: 0; }
+.profile-id .tag:first-child { margin-left: 0; }
+.profile .admin-stats { margin: 0; }
+.form-heading { margin: 0; font-size: 1.1rem; text-transform: uppercase; }
